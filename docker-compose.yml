@@ -1,0 +1,141 @@
+# DataSim: the simulator plus its Kafka and PostgreSQL destinations and their web UIs.
+#   docker compose up -d --build     # first time (online): builds the app image, pulls Kafka + Postgres
+#   docker compose up -d             # afterwards, works offline
+#   then open http://localhost:8080
+name: datasim
+
+services:
+  app:
+    build: .
+    image: datasim:latest
+    pull_policy: build   # the app image is built locally, never pulled from a registry
+    container_name: datasim-app
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+      # lets the Infrastructure page start/stop/restart the Kafka and Postgres containers.
+      # Remove this line if you do not want the app to talk to Docker.
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      DATASIM_KAFKA_BOOTSTRAP: kafka:9092
+      DATASIM_KAFKA_EXTERNAL: localhost:9094
+      DATASIM_KAFKA_CONTAINER: datasim-kafka
+      DATASIM_PG_HOST: postgres
+      DATASIM_PG_PORT: "5432"
+      DATASIM_PG_EXTERNAL_PORT: "5432"
+      DATASIM_PG_DB: simulation_db
+      DATASIM_PG_USER: sim_user
+      DATASIM_PG_PASSWORD: sim_password
+      DATASIM_PG_CONTAINER: datasim-postgres
+      DATASIM_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      DATASIM_SCHEMA_REGISTRY_EXTERNAL: http://localhost:8085
+      DATASIM_NETWORK: datasim-net
+      DATASIM_HOST_DATA_DIR: ./data
+    depends_on:
+      - kafka
+      - postgres
+      - schema-registry
+    restart: unless-stopped
+    networks: [datasim-net]
+
+  kafka:
+    image: apache/kafka:3.9.1
+    container_name: datasim-kafka
+    ports:
+      - "9094:9094"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 3
+      # generated events carry historical (and sometimes future) timestamps; never reject them
+      KAFKA_LOG_MESSAGE_TIMESTAMP_BEFORE_MAX_MS: "9223372036854775807"
+      KAFKA_LOG_MESSAGE_TIMESTAMP_AFTER_MAX_MS: "9223372036854775807"
+    restart: unless-stopped
+    networks: [datasim-net]
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: datasim-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: simulation_db
+      POSTGRES_USER: sim_user
+      POSTGRES_PASSWORD: sim_password
+    volumes:
+      - datasim-pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks: [datasim-net]
+
+  # Schema registry for Avro topics: Karapace (Aiven, Apache-2.0), a lightweight drop-in
+  # for the Confluent Schema Registry API.  http://localhost:8085/subjects
+  schema-registry:
+    image: ghcr.io/aiven-open/karapace:6.2.4
+    container_name: datasim-schema-registry
+    entrypoint: ["python3", "-m", "karapace"]
+    ports:
+      - "8085:8081"
+    environment:
+      KARAPACE_KARAPACE_REGISTRY: "true"
+      KARAPACE_ADVERTISED_HOSTNAME: schema-registry
+      KARAPACE_ADVERTISED_PROTOCOL: http
+      KARAPACE_BOOTSTRAP_URI: kafka:9092
+      KARAPACE_HOST: 0.0.0.0
+      KARAPACE_PORT: 8081
+      KARAPACE_CLIENT_ID: datasim-schema-registry
+      KARAPACE_GROUP_ID: datasim-schema-registry
+      KARAPACE_MASTER_ELECTION_STRATEGY: highest
+      KARAPACE_MASTER_ELIGIBILITY: "true"
+      KARAPACE_TOPIC_NAME: _schemas
+      KARAPACE_COMPATIBILITY: BACKWARD
+      KARAPACE_LOG_LEVEL: WARNING
+      KARAPACE_KAFKA_SCHEMA_READER_STRICT_MODE: "false"
+      KARAPACE_KAFKA_RETRIABLE_ERRORS_SILENCED: "true"
+    depends_on: [kafka]
+    restart: unless-stopped
+    networks: [datasim-net]
+
+  # web UIs, started together with everything else:
+  #   Kafka UI  http://localhost:8081   browse topics and messages
+  #   Adminer   http://localhost:8082   browse PostgreSQL tables
+  #             (System PostgreSQL, Server postgres, user sim_user, password sim_password, db simulation_db)
+  kafka-ui:
+    image: kafbat/kafka-ui:latest
+    container_name: datasim-kafka-ui
+    ports:
+      - "8081:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: datasim
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
+    depends_on: [kafka, schema-registry]
+    networks: [datasim-net]
+
+  adminer:
+    image: adminer:latest
+    container_name: datasim-adminer
+    ports:
+      - "8082:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    depends_on: [postgres]
+    networks: [datasim-net]
+
+volumes:
+  datasim-pgdata:
+    name: datasim-pgdata
+
+networks:
+  datasim-net:
+    name: datasim-net

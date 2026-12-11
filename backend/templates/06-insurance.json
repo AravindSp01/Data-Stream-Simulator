@@ -1,0 +1,769 @@
+{
+ "id": "06-insurance",
+ "name": "Insurance policies & claims",
+ "domain": "insurance",
+ "description": "Policyholders buy motor, home, health and life policies, pay premiums, and file claims that are assessed (approved, rejected or sent to fraud investigation) and paid out.",
+ "version": 0,
+ "settings": {
+  "users": 2000,
+  "seed": 42,
+  "start_time": "2026-06-01T00:00:00Z",
+  "end_time": "2026-12-01T00:00:00Z",
+  "postgres": {
+   "enabled": true,
+   "schema": "public"
+  },
+  "duckdb": {
+   "enabled": true,
+   "file": "simulator.duckdb"
+  },
+  "realism": {
+   "daily_profile": "business",
+   "weekend_factor": 0.4,
+   "monthly_factors": {
+    "1": 1.2,
+    "7": 1.2
+   }
+  }
+ },
+ "workflow": {
+  "nodes": [
+   {
+    "id": "holders",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 40
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Policyholders",
+     "config": {
+      "entity": "policyholder",
+      "id_format": "short",
+      "id_prefix": "PH-",
+      "fields": [
+       {
+        "name": "full_name",
+        "kind": "full_name"
+       },
+       {
+        "name": "age",
+        "kind": "age"
+       },
+       {
+        "name": "city",
+        "kind": "city"
+       },
+       {
+        "name": "email",
+        "kind": "email"
+       },
+       {
+        "name": "credit_score",
+        "kind": "int",
+        "min": 300,
+        "max": 850,
+        "dist": "normal",
+        "mean": 690,
+        "std": 70
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "policies",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Policies",
+     "config": {
+      "event_type": "policy_issued",
+      "id_field": "policy_id",
+      "id_format": "short",
+      "id_prefix": "POL-",
+      "count": {
+       "kind": "uniform",
+       "min": 1,
+       "max": 2
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 1209600
+      },
+      "fields": [
+       {
+        "name": "product",
+        "kind": "choice",
+        "values": [
+         "motor",
+         "home",
+         "health",
+         "life",
+         "travel"
+        ],
+        "weights": [
+         35,
+         25,
+         20,
+         12,
+         8
+        ]
+       },
+       {
+        "name": "sum_insured",
+        "kind": "float",
+        "min": 1000,
+        "max": 2000000,
+        "dist": "lognormal",
+        "median": 60000,
+        "decimals": 0
+       },
+       {
+        "name": "annual_premium",
+        "kind": "float",
+        "min": 50,
+        "max": 20000,
+        "dist": "lognormal",
+        "median": 780
+       },
+       {
+        "name": "deductible",
+        "kind": "choice",
+        "values": [
+         0,
+         250,
+         500,
+         1000,
+         2500
+        ]
+       },
+       {
+        "name": "channel",
+        "kind": "choice",
+        "values": [
+         "agent",
+         "online",
+         "broker",
+         "bancassurance"
+        ],
+        "weights": [
+         35,
+         40,
+         15,
+         10
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "premiums",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Premium payments",
+     "config": {
+      "event_type": "premium_paid",
+      "id_field": "payment_id",
+      "inherit": [
+       "policyholder_id",
+       "policy_id",
+       "annual_premium"
+      ],
+      "count": {
+       "kind": "uniform",
+       "min": 1,
+       "max": 6
+      },
+      "delay": {
+       "kind": "fixed",
+       "mean_secs": 2592000
+      },
+      "fields": [
+       {
+        "name": "amount",
+        "kind": "expr",
+        "expr": "round(annual_premium / 12 * 100) / 100"
+       },
+       {
+        "name": "status",
+        "kind": "choice",
+        "values": [
+         "paid",
+         "late",
+         "missed"
+        ],
+        "weights": [
+         90,
+         7,
+         3
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "claims",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 190
+    },
+    "data": {
+     "kind": "event",
+     "label": "Claims filed",
+     "config": {
+      "event_type": "claim_filed",
+      "id_field": "claim_id",
+      "id_format": "short",
+      "id_prefix": "CLM-",
+      "inherit": "all",
+      "count": {
+       "kind": "bernoulli",
+       "p": 0.18
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 5184000
+      },
+      "fields": [
+       {
+        "name": "claim_amount",
+        "kind": "float",
+        "min": 100,
+        "max": 250000,
+        "dist": "lognormal",
+        "median": 2800
+       },
+       {
+        "name": "cause",
+        "kind": "choice",
+        "values": [
+         "accident",
+         "theft",
+         "water_damage",
+         "fire",
+         "illness",
+         "natural_disaster"
+        ],
+        "weights": [
+         30,
+         12,
+         18,
+         6,
+         26,
+         8
+        ]
+       },
+       {
+        "name": "days_to_report",
+        "kind": "int",
+        "min": 0,
+        "max": 120,
+        "dist": "exponential",
+        "mean": 6
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "assess",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 40
+    },
+    "data": {
+     "kind": "router",
+     "label": "Assessment",
+     "config": {
+      "mode": "condition",
+      "routes": [
+       {
+        "name": "investigate",
+        "condition": "claim_amount > sum_insured * 0.8 || days_to_report > 60"
+       },
+       {
+        "name": "rejected",
+        "condition": "claim_amount < deductible"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "payouts",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Payouts",
+     "config": {
+      "event_type": "claim_paid",
+      "inherit": [
+       "policyholder_id",
+       "policy_id",
+       "claim_id",
+       "claim_amount",
+       "deductible"
+      ],
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 1209600
+      },
+      "fields": [
+       {
+        "name": "payout_amount",
+        "kind": "expr",
+        "expr": "claim_amount - deductible"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "k_policyholders",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 policyholders",
+     "config": {
+      "topic": "policyholders",
+      "key_field": "policyholder_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_policyholders",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 policyholders",
+     "config": {
+      "table": "policyholders"
+     }
+    }
+   },
+   {
+    "id": "dk_policyholders",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 policyholders",
+     "config": {
+      "table": "policyholders"
+     }
+    }
+   },
+   {
+    "id": "k_policies",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 340
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 policies",
+     "config": {
+      "topic": "policies",
+      "key_field": "policy_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_policies",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 490
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 policies",
+     "config": {
+      "table": "policies"
+     }
+    }
+   },
+   {
+    "id": "dk_policies",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 640
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 policies",
+     "config": {
+      "table": "policies"
+     }
+    }
+   },
+   {
+    "id": "k_premiums",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 premiums",
+     "config": {
+      "topic": "premiums",
+      "key_field": "policy_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "k_claims",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 340
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 claims",
+     "config": {
+      "topic": "claims",
+      "key_field": "claim_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_claims",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 490
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 claims",
+     "config": {
+      "table": "claims"
+     }
+    }
+   },
+   {
+    "id": "dk_claims",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 640
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 claims",
+     "config": {
+      "table": "claims"
+     }
+    }
+   },
+   {
+    "id": "k_payouts",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 40
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 payouts",
+     "config": {
+      "topic": "payouts",
+      "key_field": "claim_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "f_fraud_investigations",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 190
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 fraud_investigations",
+     "config": {
+      "name": "fraud_investigations",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_fraud_investigations",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 fraud_investigations",
+     "config": {
+      "table": "fraud_investigations"
+     }
+    }
+   },
+   {
+    "id": "dk_fraud_investigations",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 fraud_investigations",
+     "config": {
+      "table": "fraud_investigations"
+     }
+    }
+   },
+   {
+    "id": "f_rejected_claims",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 640
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 rejected_claims",
+     "config": {
+      "name": "rejected_claims",
+      "format": "csv"
+     }
+    }
+   },
+   {
+    "id": "pg_rejected_claims",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 790
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 rejected_claims",
+     "config": {
+      "table": "rejected_claims"
+     }
+    }
+   },
+   {
+    "id": "dk_rejected_claims",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 940
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 rejected_claims",
+     "config": {
+      "table": "rejected_claims"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e-holders-active-policies",
+    "source": "holders",
+    "target": "policies",
+    "sourceHandle": "active",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-policies-out-premiums",
+    "source": "policies",
+    "target": "premiums",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-policies-out-claims",
+    "source": "policies",
+    "target": "claims",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-claims-out-assess",
+    "source": "claims",
+    "target": "assess",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-assess-default-payouts",
+    "source": "assess",
+    "target": "payouts",
+    "sourceHandle": "default",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-holders-out-k_policyholders",
+    "source": "holders",
+    "target": "k_policyholders",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-holders-out-pg_policyholders",
+    "source": "holders",
+    "target": "pg_policyholders",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-holders-out-dk_policyholders",
+    "source": "holders",
+    "target": "dk_policyholders",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-policies-out-k_policies",
+    "source": "policies",
+    "target": "k_policies",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-policies-out-pg_policies",
+    "source": "policies",
+    "target": "pg_policies",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-policies-out-dk_policies",
+    "source": "policies",
+    "target": "dk_policies",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-premiums-out-k_premiums",
+    "source": "premiums",
+    "target": "k_premiums",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-claims-out-k_claims",
+    "source": "claims",
+    "target": "k_claims",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-claims-out-pg_claims",
+    "source": "claims",
+    "target": "pg_claims",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-claims-out-dk_claims",
+    "source": "claims",
+    "target": "dk_claims",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-payouts-out-k_payouts",
+    "source": "payouts",
+    "target": "k_payouts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-assess-investigate-f_fraud_investigations",
+    "source": "assess",
+    "target": "f_fraud_investigations",
+    "sourceHandle": "investigate",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-assess-investigate-pg_fraud_investigations",
+    "source": "assess",
+    "target": "pg_fraud_investigations",
+    "sourceHandle": "investigate",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-assess-investigate-dk_fraud_investigations",
+    "source": "assess",
+    "target": "dk_fraud_investigations",
+    "sourceHandle": "investigate",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-assess-rejected-f_rejected_claims",
+    "source": "assess",
+    "target": "f_rejected_claims",
+    "sourceHandle": "rejected",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-assess-rejected-pg_rejected_claims",
+    "source": "assess",
+    "target": "pg_rejected_claims",
+    "sourceHandle": "rejected",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-assess-rejected-dk_rejected_claims",
+    "source": "assess",
+    "target": "dk_rejected_claims",
+    "sourceHandle": "rejected",
+    "targetHandle": "in"
+   }
+  ]
+ }
+}

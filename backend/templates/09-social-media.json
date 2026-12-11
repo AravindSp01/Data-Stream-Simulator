@@ -1,0 +1,662 @@
+{
+ "id": "09-social-media",
+ "name": "Social media platform",
+ "domain": "social_media",
+ "description": "Users follow each other, publish posts, and posts receive likes, comments and shares. A toxicity model flags content for moderation; engagement is aggregated hourly per content type.",
+ "version": 0,
+ "settings": {
+  "users": 2000,
+  "seed": 42,
+  "start_time": "2026-06-01T00:00:00Z",
+  "end_time": "2026-12-01T00:00:00Z",
+  "postgres": {
+   "enabled": true,
+   "schema": "public"
+  },
+  "duckdb": {
+   "enabled": true,
+   "file": "simulator.duckdb"
+  },
+  "realism": {
+   "daily_profile": "consumer",
+   "weekend_factor": 1.4,
+   "monthly_factors": {
+    "12": 1.3
+   }
+  }
+ },
+ "workflow": {
+  "nodes": [
+   {
+    "id": "users",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 40
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Users",
+     "config": {
+      "entity": "user",
+      "fields": [
+       {
+        "name": "username",
+        "kind": "username"
+       },
+       {
+        "name": "full_name",
+        "kind": "full_name"
+       },
+       {
+        "name": "country_code",
+        "kind": "country_code"
+       },
+       {
+        "name": "age",
+        "kind": "age"
+       },
+       {
+        "name": "verified",
+        "kind": "bool",
+        "p": 0.03
+       },
+       {
+        "name": "followers_count",
+        "kind": "int",
+        "min": 0,
+        "max": 5000000,
+        "dist": "lognormal",
+        "median": 180,
+        "sigma": 1.8
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "follows",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Follows",
+     "config": {
+      "event_type": "user_followed",
+      "count": {
+       "kind": "poisson",
+       "mean": 12
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 604800
+      },
+      "fields": [
+       {
+        "name": "followed_user_id",
+        "kind": "ref",
+        "node": "users"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "posts",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 190
+    },
+    "data": {
+     "kind": "event",
+     "label": "Posts",
+     "config": {
+      "event_type": "post_created",
+      "id_field": "post_id",
+      "count": {
+       "kind": "poisson",
+       "mean": 9
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 432000
+      },
+      "fields": [
+       {
+        "name": "content_type",
+        "kind": "choice",
+        "values": [
+         "text",
+         "image",
+         "video",
+         "link",
+         "poll"
+        ],
+        "weights": [
+         30,
+         35,
+         22,
+         10,
+         3
+        ]
+       },
+       {
+        "name": "text",
+        "kind": "sentence"
+       },
+       {
+        "name": "hashtag_count",
+        "kind": "int",
+        "min": 0,
+        "max": 10,
+        "dist": "exponential",
+        "mean": 1.5
+       },
+       {
+        "name": "toxicity_score",
+        "kind": "float",
+        "min": 0,
+        "max": 1,
+        "dist": "exponential",
+        "mean": 0.08,
+        "decimals": 3
+       },
+       {
+        "name": "language",
+        "kind": "choice",
+        "values": [
+         "en",
+         "es",
+         "pt",
+         "hi",
+         "ja",
+         "fr"
+        ],
+        "weights": [
+         55,
+         12,
+         8,
+         10,
+         8,
+         7
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "engagements",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Engagements",
+     "config": {
+      "event_type": "engagement",
+      "inherit": [
+       "post_id",
+       "content_type"
+      ],
+      "count": {
+       "kind": "poisson",
+       "mean": 22
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 5400
+      },
+      "fields": [
+       {
+        "name": "actor_user_id",
+        "kind": "ref",
+        "node": "users"
+       },
+       {
+        "name": "engagement_type",
+        "kind": "choice",
+        "values": [
+         "like",
+         "comment",
+         "share",
+         "save"
+        ],
+        "weights": [
+         72,
+         15,
+         8,
+         5
+        ]
+       },
+       {
+        "name": "surface",
+        "kind": "choice",
+        "values": [
+         "feed",
+         "profile",
+         "search",
+         "notification",
+         "explore"
+        ],
+        "weights": [
+         60,
+         10,
+         8,
+         10,
+         12
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "moderation",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 190
+    },
+    "data": {
+     "kind": "filter",
+     "label": "Moderation flag",
+     "config": {
+      "condition": "toxicity_score > 0.4"
+     }
+    }
+   },
+   {
+    "id": "hourly",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 40
+    },
+    "data": {
+     "kind": "aggregate",
+     "label": "Hourly engagement",
+     "config": {
+      "group_by": [
+       "content_type",
+       "engagement_type"
+      ],
+      "window_secs": 3600,
+      "aggregations": [
+       {
+        "op": "count",
+        "as": "engagements"
+       },
+       {
+        "op": "count_distinct",
+        "field": "post_id",
+        "as": "posts"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "k_users",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 340
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 users",
+     "config": {
+      "topic": "users",
+      "key_field": "user_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_users",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 490
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 users",
+     "config": {
+      "table": "users"
+     }
+    }
+   },
+   {
+    "id": "dk_users",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 640
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 users",
+     "config": {
+      "table": "users"
+     }
+    }
+   },
+   {
+    "id": "k_follows",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 340
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 follows",
+     "config": {
+      "topic": "follows",
+      "key_field": "user_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "k_posts",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 490
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 posts",
+     "config": {
+      "topic": "posts",
+      "key_field": "user_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_posts",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 640
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 posts",
+     "config": {
+      "table": "posts"
+     }
+    }
+   },
+   {
+    "id": "dk_posts",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 790
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 posts",
+     "config": {
+      "table": "posts"
+     }
+    }
+   },
+   {
+    "id": "k_engagements",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 engagements",
+     "config": {
+      "topic": "engagements",
+      "key_field": "post_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "f_moderation_queue",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 340
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 moderation_queue",
+     "config": {
+      "name": "moderation_queue",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_moderation_queue",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 490
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 moderation_queue",
+     "config": {
+      "table": "moderation_queue"
+     }
+    }
+   },
+   {
+    "id": "dk_moderation_queue",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 640
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 moderation_queue",
+     "config": {
+      "table": "moderation_queue"
+     }
+    }
+   },
+   {
+    "id": "f_engagement_hourly",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 40
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 engagement_hourly",
+     "config": {
+      "name": "engagement_hourly",
+      "format": "parquet"
+     }
+    }
+   },
+   {
+    "id": "pg_engagement_hourly",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 190
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 engagement_hourly",
+     "config": {
+      "table": "engagement_hourly"
+     }
+    }
+   },
+   {
+    "id": "dk_engagement_hourly",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 340
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 engagement_hourly",
+     "config": {
+      "table": "engagement_hourly"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e-users-active-follows",
+    "source": "users",
+    "target": "follows",
+    "sourceHandle": "active",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-users-active-posts",
+    "source": "users",
+    "target": "posts",
+    "sourceHandle": "active",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-posts-out-engagements",
+    "source": "posts",
+    "target": "engagements",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-posts-out-moderation",
+    "source": "posts",
+    "target": "moderation",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-engagements-out-hourly",
+    "source": "engagements",
+    "target": "hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-users-out-k_users",
+    "source": "users",
+    "target": "k_users",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-users-out-pg_users",
+    "source": "users",
+    "target": "pg_users",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-users-out-dk_users",
+    "source": "users",
+    "target": "dk_users",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-follows-out-k_follows",
+    "source": "follows",
+    "target": "k_follows",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-posts-out-k_posts",
+    "source": "posts",
+    "target": "k_posts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-posts-out-pg_posts",
+    "source": "posts",
+    "target": "pg_posts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-posts-out-dk_posts",
+    "source": "posts",
+    "target": "dk_posts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-engagements-out-k_engagements",
+    "source": "engagements",
+    "target": "k_engagements",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-moderation-out-f_moderation_queue",
+    "source": "moderation",
+    "target": "f_moderation_queue",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-moderation-out-pg_moderation_queue",
+    "source": "moderation",
+    "target": "pg_moderation_queue",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-moderation-out-dk_moderation_queue",
+    "source": "moderation",
+    "target": "dk_moderation_queue",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-hourly-out-f_engagement_hourly",
+    "source": "hourly",
+    "target": "f_engagement_hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-hourly-out-pg_engagement_hourly",
+    "source": "hourly",
+    "target": "pg_engagement_hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-hourly-out-dk_engagement_hourly",
+    "source": "hourly",
+    "target": "dk_engagement_hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   }
+  ]
+ }
+}

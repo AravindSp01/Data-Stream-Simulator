@@ -1,0 +1,1152 @@
+{
+ "id": "03-healthcare",
+ "name": "Hospital & clinics",
+ "domain": "healthcare",
+ "description": "Patients book appointments with doctors; visits complete, get cancelled or are no-shows. Completed visits produce diagnoses, prescriptions, lab orders and insurance claims; claims are adjudicated.",
+ "version": 0,
+ "settings": {
+  "users": 2000,
+  "seed": 42,
+  "start_time": "2026-06-01T00:00:00Z",
+  "end_time": "2026-12-01T00:00:00Z",
+  "postgres": {
+   "enabled": true,
+   "schema": "public"
+  },
+  "duckdb": {
+   "enabled": true,
+   "file": "simulator.duckdb"
+  },
+  "realism": {
+   "daily_profile": "business",
+   "weekend_factor": 0.3,
+   "monthly_factors": {
+    "1": 1.3,
+    "2": 1.2
+   }
+  }
+ },
+ "workflow": {
+  "nodes": [
+   {
+    "id": "patients",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 40
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Patients",
+     "config": {
+      "entity": "patient",
+      "id_format": "short",
+      "id_prefix": "PT-",
+      "fields": [
+       {
+        "name": "first_name",
+        "kind": "first_name"
+       },
+       {
+        "name": "last_name",
+        "kind": "last_name"
+       },
+       {
+        "name": "gender",
+        "kind": "gender"
+       },
+       {
+        "name": "age",
+        "kind": "age"
+       },
+       {
+        "name": "phone",
+        "kind": "phone"
+       },
+       {
+        "name": "city",
+        "kind": "city"
+       },
+       {
+        "name": "blood_group",
+        "kind": "choice",
+        "values": [
+         "O+",
+         "A+",
+         "B+",
+         "AB+",
+         "O-",
+         "A-",
+         "B-",
+         "AB-"
+        ],
+        "weights": [
+         37,
+         30,
+         9,
+         4,
+         7,
+         6,
+         2,
+         1
+        ]
+       },
+       {
+        "name": "insurance_plan",
+        "kind": "choice",
+        "values": [
+         "basic",
+         "standard",
+         "premium",
+         "uninsured"
+        ],
+        "weights": [
+         30,
+         40,
+         20,
+         10
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "doctors",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 190
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Doctors",
+     "config": {
+      "entity": "doctor",
+      "count": 120,
+      "id_format": "sequence",
+      "id_prefix": "DR-",
+      "fields": [
+       {
+        "name": "doctor_name",
+        "kind": "full_name"
+       },
+       {
+        "name": "department",
+        "kind": "choice",
+        "values": [
+         "General Medicine",
+         "Cardiology",
+         "Orthopedics",
+         "Pediatrics",
+         "Dermatology",
+         "Neurology",
+         "Oncology",
+         "ENT"
+        ],
+        "weights": [
+         30,
+         12,
+         12,
+         14,
+         10,
+         8,
+         6,
+         8
+        ]
+       },
+       {
+        "name": "years_experience",
+        "kind": "int",
+        "min": 1,
+        "max": 40
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "appts",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Appointments",
+     "config": {
+      "event_type": "appointment_booked",
+      "id_field": "appointment_id",
+      "count": {
+       "kind": "poisson",
+       "mean": 3
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 2592000
+      },
+      "fields": [
+       {
+        "name": "doctor_id",
+        "kind": "ref",
+        "node": "doctors",
+        "fields": [
+         "department"
+        ]
+       },
+       {
+        "name": "visit_type",
+        "kind": "choice",
+        "values": [
+         "in_person",
+         "telehealth",
+         "follow_up",
+         "emergency"
+        ],
+        "weights": [
+         55,
+         20,
+         20,
+         5
+        ]
+       },
+       {
+        "name": "lead_time_days",
+        "kind": "int",
+        "min": 0,
+        "max": 45,
+        "dist": "exponential",
+        "mean": 6
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "outcome",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 40
+    },
+    "data": {
+     "kind": "router",
+     "label": "Visit outcome",
+     "config": {
+      "mode": "probability",
+      "routes": [
+       {
+        "name": "completed",
+        "weight": 82
+       },
+       {
+        "name": "no_show",
+        "weight": 10
+       },
+       {
+        "name": "cancelled",
+        "weight": 8
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "encounters",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Encounters",
+     "config": {
+      "event_type": "encounter_completed",
+      "id_field": "encounter_id",
+      "inherit": "all",
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 1800
+      },
+      "fields": [
+       {
+        "name": "systolic_bp",
+        "kind": "int",
+        "min": 85,
+        "max": 200,
+        "dist": "normal",
+        "mean": 122,
+        "std": 15
+       },
+       {
+        "name": "diastolic_bp",
+        "kind": "int",
+        "min": 50,
+        "max": 120,
+        "dist": "normal",
+        "mean": 79,
+        "std": 10
+       },
+       {
+        "name": "heart_rate",
+        "kind": "int",
+        "min": 40,
+        "max": 160,
+        "dist": "normal",
+        "mean": 76,
+        "std": 12
+       },
+       {
+        "name": "temperature_c",
+        "kind": "float",
+        "min": 35,
+        "max": 41,
+        "dist": "normal",
+        "mean": 36.9,
+        "std": 0.5,
+        "decimals": 1
+       },
+       {
+        "name": "duration_minutes",
+        "kind": "int",
+        "min": 5,
+        "max": 120,
+        "dist": "lognormal",
+        "median": 18
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "dx",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Diagnoses",
+     "config": {
+      "event_type": "diagnosis_recorded",
+      "id_field": "diagnosis_id",
+      "inherit": [
+       "patient_id",
+       "encounter_id",
+       "doctor_id"
+      ],
+      "count": {
+       "kind": "uniform",
+       "min": 1,
+       "max": 3
+      },
+      "delay": {
+       "kind": "fixed",
+       "mean_secs": 0
+      },
+      "fields": [
+       {
+        "name": "icd10_code",
+        "kind": "choice",
+        "values": [
+         "J06.9",
+         "I10",
+         "E11.9",
+         "M54.5",
+         "K21.9",
+         "F41.1",
+         "J45.909",
+         "R51",
+         "L20.9",
+         "N39.0"
+        ]
+       },
+       {
+        "name": "severity",
+        "kind": "choice",
+        "values": [
+         "mild",
+         "moderate",
+         "severe"
+        ],
+        "weights": [
+         60,
+         32,
+         8
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "rx",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 190
+    },
+    "data": {
+     "kind": "event",
+     "label": "Prescriptions",
+     "config": {
+      "event_type": "prescription_issued",
+      "id_field": "prescription_id",
+      "inherit": [
+       "patient_id",
+       "encounter_id",
+       "doctor_id"
+      ],
+      "count": {
+       "kind": "poisson",
+       "mean": 1.3
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 300
+      },
+      "fields": [
+       {
+        "name": "drug",
+        "kind": "choice",
+        "values": [
+         "amoxicillin",
+         "metformin",
+         "lisinopril",
+         "atorvastatin",
+         "omeprazole",
+         "ibuprofen",
+         "salbutamol",
+         "sertraline"
+        ]
+       },
+       {
+        "name": "dosage",
+        "kind": "choice",
+        "values": [
+         "250mg",
+         "500mg",
+         "10mg",
+         "20mg",
+         "40mg"
+        ]
+       },
+       {
+        "name": "days_supply",
+        "kind": "int",
+        "min": 3,
+        "max": 90
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "labs",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 340
+    },
+    "data": {
+     "kind": "event",
+     "label": "Lab orders",
+     "config": {
+      "event_type": "lab_ordered",
+      "id_field": "lab_order_id",
+      "inherit": [
+       "patient_id",
+       "encounter_id"
+      ],
+      "count": {
+       "kind": "bernoulli",
+       "p": 0.35
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 3600
+      },
+      "fields": [
+       {
+        "name": "test",
+        "kind": "choice",
+        "values": [
+         "CBC",
+         "HbA1c",
+         "Lipid panel",
+         "TSH",
+         "Urinalysis",
+         "CMP"
+        ]
+       },
+       {
+        "name": "result_value",
+        "kind": "float",
+        "min": 0,
+        "max": 300,
+        "dist": "lognormal",
+        "median": 60
+       },
+       {
+        "name": "abnormal",
+        "kind": "bool",
+        "p": 0.18
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "claims",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 490
+    },
+    "data": {
+     "kind": "event",
+     "label": "Insurance claims",
+     "config": {
+      "event_type": "claim_submitted",
+      "id_field": "claim_id",
+      "inherit": [
+       "patient_id",
+       "encounter_id"
+      ],
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 172800
+      },
+      "fields": [
+       {
+        "name": "billed_amount",
+        "kind": "float",
+        "min": 20,
+        "max": 20000,
+        "dist": "lognormal",
+        "median": 240
+       },
+       {
+        "name": "payer",
+        "kind": "choice",
+        "values": [
+         "Aetna",
+         "Cigna",
+         "UnitedHealth",
+         "Medicare",
+         "Self-pay"
+        ],
+        "weights": [
+         20,
+         18,
+         25,
+         27,
+         10
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "adjudication",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 40
+    },
+    "data": {
+     "kind": "router",
+     "label": "Claim adjudication",
+     "config": {
+      "mode": "probability",
+      "routes": [
+       {
+        "name": "approved",
+        "weight": 78
+       },
+       {
+        "name": "denied",
+        "weight": 12
+       },
+       {
+        "name": "pended",
+        "weight": 10
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "k_patients",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 patients",
+     "config": {
+      "topic": "patients",
+      "key_field": "patient_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_patients",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 patients",
+     "config": {
+      "table": "patients"
+     }
+    }
+   },
+   {
+    "id": "dk_patients",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 patients",
+     "config": {
+      "table": "patients"
+     }
+    }
+   },
+   {
+    "id": "k_appointments",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 appointments",
+     "config": {
+      "topic": "appointments",
+      "key_field": "patient_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_appointments",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 appointments",
+     "config": {
+      "table": "appointments"
+     }
+    }
+   },
+   {
+    "id": "dk_appointments",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 appointments",
+     "config": {
+      "table": "appointments"
+     }
+    }
+   },
+   {
+    "id": "k_encounters",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 640
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 encounters",
+     "config": {
+      "topic": "encounters",
+      "key_field": "patient_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_encounters",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 790
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 encounters",
+     "config": {
+      "table": "encounters"
+     }
+    }
+   },
+   {
+    "id": "dk_encounters",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 940
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 encounters",
+     "config": {
+      "table": "encounters"
+     }
+    }
+   },
+   {
+    "id": "k_diagnoses",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 diagnoses",
+     "config": {
+      "topic": "diagnoses",
+      "key_field": "patient_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "k_prescriptions",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 340
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 prescriptions",
+     "config": {
+      "topic": "prescriptions",
+      "key_field": "patient_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "k_lab_results",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 490
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 lab_results",
+     "config": {
+      "topic": "lab_results",
+      "key_field": "patient_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "k_claims_approved",
+    "type": "sim",
+    "position": {
+     "x": 1860,
+     "y": 40
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 claims_approved",
+     "config": {
+      "topic": "claims_approved",
+      "key_field": "claim_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "f_claims_denied",
+    "type": "sim",
+    "position": {
+     "x": 1860,
+     "y": 190
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 claims_denied",
+     "config": {
+      "name": "claims_denied",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_claims_denied",
+    "type": "sim",
+    "position": {
+     "x": 1860,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 claims_denied",
+     "config": {
+      "table": "claims_denied"
+     }
+    }
+   },
+   {
+    "id": "dk_claims_denied",
+    "type": "sim",
+    "position": {
+     "x": 1860,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 claims_denied",
+     "config": {
+      "table": "claims_denied"
+     }
+    }
+   },
+   {
+    "id": "f_no_shows",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 190
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 no_shows",
+     "config": {
+      "name": "no_shows",
+      "format": "csv"
+     }
+    }
+   },
+   {
+    "id": "pg_no_shows",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 no_shows",
+     "config": {
+      "table": "no_shows"
+     }
+    }
+   },
+   {
+    "id": "dk_no_shows",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 no_shows",
+     "config": {
+      "table": "no_shows"
+     }
+    }
+   },
+   {
+    "id": "f_doctors",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 640
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 doctors",
+     "config": {
+      "name": "doctors",
+      "format": "csv"
+     }
+    }
+   },
+   {
+    "id": "pg_doctors",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 790
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 doctors",
+     "config": {
+      "table": "doctors"
+     }
+    }
+   },
+   {
+    "id": "dk_doctors",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 940
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 doctors",
+     "config": {
+      "table": "doctors"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e-patients-active-appts",
+    "source": "patients",
+    "target": "appts",
+    "sourceHandle": "active",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-appts-out-outcome",
+    "source": "appts",
+    "target": "outcome",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-outcome-completed-encounters",
+    "source": "outcome",
+    "target": "encounters",
+    "sourceHandle": "completed",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-encounters-out-dx",
+    "source": "encounters",
+    "target": "dx",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-encounters-out-rx",
+    "source": "encounters",
+    "target": "rx",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-encounters-out-labs",
+    "source": "encounters",
+    "target": "labs",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-encounters-out-claims",
+    "source": "encounters",
+    "target": "claims",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-claims-out-adjudication",
+    "source": "claims",
+    "target": "adjudication",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-patients-out-k_patients",
+    "source": "patients",
+    "target": "k_patients",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-patients-out-pg_patients",
+    "source": "patients",
+    "target": "pg_patients",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-patients-out-dk_patients",
+    "source": "patients",
+    "target": "dk_patients",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-appts-out-k_appointments",
+    "source": "appts",
+    "target": "k_appointments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-appts-out-pg_appointments",
+    "source": "appts",
+    "target": "pg_appointments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-appts-out-dk_appointments",
+    "source": "appts",
+    "target": "dk_appointments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-encounters-out-k_encounters",
+    "source": "encounters",
+    "target": "k_encounters",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-encounters-out-pg_encounters",
+    "source": "encounters",
+    "target": "pg_encounters",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-encounters-out-dk_encounters",
+    "source": "encounters",
+    "target": "dk_encounters",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-dx-out-k_diagnoses",
+    "source": "dx",
+    "target": "k_diagnoses",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-rx-out-k_prescriptions",
+    "source": "rx",
+    "target": "k_prescriptions",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-labs-out-k_lab_results",
+    "source": "labs",
+    "target": "k_lab_results",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-adjudication-approved-k_claims_approved",
+    "source": "adjudication",
+    "target": "k_claims_approved",
+    "sourceHandle": "approved",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-adjudication-denied-f_claims_denied",
+    "source": "adjudication",
+    "target": "f_claims_denied",
+    "sourceHandle": "denied",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-adjudication-denied-pg_claims_denied",
+    "source": "adjudication",
+    "target": "pg_claims_denied",
+    "sourceHandle": "denied",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-adjudication-denied-dk_claims_denied",
+    "source": "adjudication",
+    "target": "dk_claims_denied",
+    "sourceHandle": "denied",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-outcome-no_show-f_no_shows",
+    "source": "outcome",
+    "target": "f_no_shows",
+    "sourceHandle": "no_show",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-outcome-no_show-pg_no_shows",
+    "source": "outcome",
+    "target": "pg_no_shows",
+    "sourceHandle": "no_show",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-outcome-no_show-dk_no_shows",
+    "source": "outcome",
+    "target": "dk_no_shows",
+    "sourceHandle": "no_show",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-doctors-out-f_doctors",
+    "source": "doctors",
+    "target": "f_doctors",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-doctors-out-pg_doctors",
+    "source": "doctors",
+    "target": "pg_doctors",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-doctors-out-dk_doctors",
+    "source": "doctors",
+    "target": "dk_doctors",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   }
+  ]
+ }
+}

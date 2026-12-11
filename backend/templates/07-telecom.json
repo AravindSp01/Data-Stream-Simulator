@@ -1,0 +1,801 @@
+{
+ "id": "07-telecom",
+ "name": "Mobile network operator",
+ "domain": "telecom",
+ "description": "Subscribers make calls and use data through cell towers. Call detail records (CDRs) and data sessions reference the tower; dropped calls are split out; towers report health every 5 minutes; usage is aggregated daily per plan.",
+ "version": 0,
+ "settings": {
+  "users": 2000,
+  "seed": 42,
+  "start_time": "2026-06-01T00:00:00Z",
+  "end_time": "2026-12-01T00:00:00Z",
+  "postgres": {
+   "enabled": true,
+   "schema": "public"
+  },
+  "duckdb": {
+   "enabled": true,
+   "file": "simulator.duckdb"
+  },
+  "realism": {
+   "daily_profile": "consumer",
+   "weekend_factor": 1.1,
+   "monthly_factors": {
+    "12": 1.2
+   }
+  }
+ },
+ "workflow": {
+  "nodes": [
+   {
+    "id": "subs",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 40
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Subscribers",
+     "config": {
+      "entity": "subscriber",
+      "id_format": "short",
+      "id_prefix": "SUB-",
+      "fields": [
+       {
+        "name": "msisdn",
+        "kind": "phone"
+       },
+       {
+        "name": "full_name",
+        "kind": "full_name"
+       },
+       {
+        "name": "city",
+        "kind": "city"
+       },
+       {
+        "name": "plan",
+        "kind": "choice",
+        "values": [
+         "prepaid_basic",
+         "prepaid_plus",
+         "postpaid_standard",
+         "postpaid_unlimited",
+         "family"
+        ],
+        "weights": [
+         30,
+         25,
+         20,
+         15,
+         10
+        ]
+       },
+       {
+        "name": "device_os",
+        "kind": "os"
+       },
+       {
+        "name": "network",
+        "kind": "choice",
+        "values": [
+         "4G",
+         "5G"
+        ],
+        "weights": [
+         62,
+         38
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "towers",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 190
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Cell towers",
+     "config": {
+      "entity": "tower",
+      "count": 400,
+      "id_format": "sequence",
+      "id_prefix": "CELL-",
+      "fields": [
+       {
+        "name": "tower_city",
+        "kind": "city"
+       },
+       {
+        "name": "latitude",
+        "kind": "latitude"
+       },
+       {
+        "name": "longitude",
+        "kind": "longitude"
+       },
+       {
+        "name": "technology",
+        "kind": "choice",
+        "values": [
+         "4G",
+         "5G",
+         "4G/5G"
+        ],
+        "weights": [
+         40,
+         20,
+         40
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "cdr",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Call records (CDR)",
+     "config": {
+      "event_type": "call",
+      "id_field": "call_id",
+      "count": {
+       "kind": "poisson",
+       "mean": 60
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 172800
+      },
+      "fields": [
+       {
+        "name": "callee",
+        "kind": "phone"
+       },
+       {
+        "name": "tower_id",
+        "kind": "ref",
+        "node": "towers",
+        "fields": [
+         "technology"
+        ]
+       },
+       {
+        "name": "call_type",
+        "kind": "choice",
+        "values": [
+         "voice",
+         "video",
+         "sms",
+         "roaming_voice"
+        ],
+        "weights": [
+         60,
+         10,
+         27,
+         3
+        ]
+       },
+       {
+        "name": "duration_secs",
+        "kind": "int",
+        "min": 0,
+        "max": 7200,
+        "dist": "lognormal",
+        "median": 95
+       },
+       {
+        "name": "termination",
+        "kind": "choice",
+        "values": [
+         "normal",
+         "dropped",
+         "busy",
+         "no_answer"
+        ],
+        "weights": [
+         86,
+         4,
+         4,
+         6
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "data",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 190
+    },
+    "data": {
+     "kind": "event",
+     "label": "Data sessions",
+     "config": {
+      "event_type": "data_session",
+      "id_field": "data_session_id",
+      "count": {
+       "kind": "poisson",
+       "mean": 45
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 115200
+      },
+      "fields": [
+       {
+        "name": "tower_id",
+        "kind": "ref",
+        "node": "towers"
+       },
+       {
+        "name": "bytes_down",
+        "kind": "int",
+        "min": 1000,
+        "max": 5000000000,
+        "dist": "lognormal",
+        "median": 42000000
+       },
+       {
+        "name": "bytes_up",
+        "kind": "int",
+        "min": 500,
+        "max": 800000000,
+        "dist": "lognormal",
+        "median": 3000000
+       },
+       {
+        "name": "app_category",
+        "kind": "choice",
+        "values": [
+         "video",
+         "social",
+         "web",
+         "gaming",
+         "music",
+         "messaging"
+        ],
+        "weights": [
+         35,
+         25,
+         15,
+         8,
+         7,
+         10
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "dropped",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 40
+    },
+    "data": {
+     "kind": "filter",
+     "label": "Dropped calls",
+     "config": {
+      "condition": "termination == \"dropped\""
+     }
+    }
+   },
+   {
+    "id": "health",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 340
+    },
+    "data": {
+     "kind": "ticker",
+     "label": "Tower health (5 min)",
+     "config": {
+      "interval_secs": 300,
+      "per_tick": {
+       "kind": "fixed",
+       "value": 3
+      },
+      "event_type": "tower_health",
+      "fields": [
+       {
+        "name": "tower_id",
+        "kind": "ref",
+        "node": "towers"
+       },
+       {
+        "name": "latency_ms",
+        "kind": "float",
+        "min": 5,
+        "max": 400,
+        "dist": "lognormal",
+        "median": 32
+       },
+       {
+        "name": "packet_loss_pct",
+        "kind": "float",
+        "min": 0,
+        "max": 15,
+        "dist": "exponential",
+        "mean": 0.4,
+        "decimals": 2
+       },
+       {
+        "name": "load_pct",
+        "kind": "int",
+        "min": 0,
+        "max": 100,
+        "dist": "normal",
+        "mean": 55,
+        "std": 20
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "usage",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 190
+    },
+    "data": {
+     "kind": "aggregate",
+     "label": "Daily usage per app category",
+     "config": {
+      "group_by": [
+       "app_category"
+      ],
+      "window_secs": 86400,
+      "aggregations": [
+       {
+        "op": "sum",
+        "field": "bytes_down",
+        "as": "bytes_down"
+       },
+       {
+        "op": "count_distinct",
+        "field": "subscriber_id",
+        "as": "subscribers"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "k_subscribers",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 340
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 subscribers",
+     "config": {
+      "topic": "subscribers",
+      "key_field": "subscriber_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_subscribers",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 490
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 subscribers",
+     "config": {
+      "table": "subscribers"
+     }
+    }
+   },
+   {
+    "id": "dk_subscribers",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 640
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 subscribers",
+     "config": {
+      "table": "subscribers"
+     }
+    }
+   },
+   {
+    "id": "k_cdr",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 340
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 cdr",
+     "config": {
+      "topic": "cdr",
+      "key_field": "subscriber_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_cdr",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 490
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 cdr",
+     "config": {
+      "table": "cdr"
+     }
+    }
+   },
+   {
+    "id": "dk_cdr",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 640
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 cdr",
+     "config": {
+      "table": "cdr"
+     }
+    }
+   },
+   {
+    "id": "k_data_sessions",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 790
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 data_sessions",
+     "config": {
+      "topic": "data_sessions",
+      "key_field": "subscriber_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "k_network_health",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 790
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 network_health",
+     "config": {
+      "topic": "network_health",
+      "key_field": "tower_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "f_dropped_calls",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 40
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 dropped_calls",
+     "config": {
+      "name": "dropped_calls",
+      "format": "csv"
+     }
+    }
+   },
+   {
+    "id": "pg_dropped_calls",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 190
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 dropped_calls",
+     "config": {
+      "table": "dropped_calls"
+     }
+    }
+   },
+   {
+    "id": "dk_dropped_calls",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 340
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 dropped_calls",
+     "config": {
+      "table": "dropped_calls"
+     }
+    }
+   },
+   {
+    "id": "f_daily_usage",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 490
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 daily_usage",
+     "config": {
+      "name": "daily_usage",
+      "format": "parquet"
+     }
+    }
+   },
+   {
+    "id": "pg_daily_usage",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 640
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 daily_usage",
+     "config": {
+      "table": "daily_usage"
+     }
+    }
+   },
+   {
+    "id": "dk_daily_usage",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 790
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 daily_usage",
+     "config": {
+      "table": "daily_usage"
+     }
+    }
+   },
+   {
+    "id": "f_towers",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 940
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 towers",
+     "config": {
+      "name": "towers",
+      "format": "csv"
+     }
+    }
+   },
+   {
+    "id": "pg_towers",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 1090
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 towers",
+     "config": {
+      "table": "towers"
+     }
+    }
+   },
+   {
+    "id": "dk_towers",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 1240
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 towers",
+     "config": {
+      "table": "towers"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e-subs-active-cdr",
+    "source": "subs",
+    "target": "cdr",
+    "sourceHandle": "active",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-subs-active-data",
+    "source": "subs",
+    "target": "data",
+    "sourceHandle": "active",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-cdr-out-dropped",
+    "source": "cdr",
+    "target": "dropped",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-data-out-usage",
+    "source": "data",
+    "target": "usage",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-subs-out-k_subscribers",
+    "source": "subs",
+    "target": "k_subscribers",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-subs-out-pg_subscribers",
+    "source": "subs",
+    "target": "pg_subscribers",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-subs-out-dk_subscribers",
+    "source": "subs",
+    "target": "dk_subscribers",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-cdr-out-k_cdr",
+    "source": "cdr",
+    "target": "k_cdr",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-cdr-out-pg_cdr",
+    "source": "cdr",
+    "target": "pg_cdr",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-cdr-out-dk_cdr",
+    "source": "cdr",
+    "target": "dk_cdr",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-data-out-k_data_sessions",
+    "source": "data",
+    "target": "k_data_sessions",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-health-out-k_network_health",
+    "source": "health",
+    "target": "k_network_health",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-dropped-out-f_dropped_calls",
+    "source": "dropped",
+    "target": "f_dropped_calls",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-dropped-out-pg_dropped_calls",
+    "source": "dropped",
+    "target": "pg_dropped_calls",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-dropped-out-dk_dropped_calls",
+    "source": "dropped",
+    "target": "dk_dropped_calls",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-usage-out-f_daily_usage",
+    "source": "usage",
+    "target": "f_daily_usage",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-usage-out-pg_daily_usage",
+    "source": "usage",
+    "target": "pg_daily_usage",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-usage-out-dk_daily_usage",
+    "source": "usage",
+    "target": "dk_daily_usage",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-towers-out-f_towers",
+    "source": "towers",
+    "target": "f_towers",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-towers-out-pg_towers",
+    "source": "towers",
+    "target": "pg_towers",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-towers-out-dk_towers",
+    "source": "towers",
+    "target": "dk_towers",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   }
+  ]
+ }
+}

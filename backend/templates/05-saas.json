@@ -1,0 +1,1011 @@
+{
+ "id": "05-saas",
+ "name": "B2B SaaS product",
+ "domain": "saas",
+ "description": "Companies sign up, add seats, and their users log in and use features. Subscriptions produce monthly invoices that are paid or fail; a share of accounts churns. Daily active users are aggregated per plan.",
+ "version": 0,
+ "settings": {
+  "users": 400,
+  "seed": 42,
+  "start_time": "2026-06-01T00:00:00Z",
+  "end_time": "2026-12-01T00:00:00Z",
+  "postgres": {
+   "enabled": true,
+   "schema": "public"
+  },
+  "duckdb": {
+   "enabled": true,
+   "file": "simulator.duckdb"
+  },
+  "realism": {
+   "daily_profile": "business",
+   "weekend_factor": 0.25,
+   "monthly_factors": {}
+  }
+ },
+ "workflow": {
+  "nodes": [
+   {
+    "id": "companies",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 40
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Companies (tenants)",
+     "config": {
+      "entity": "account",
+      "id_format": "short",
+      "id_prefix": "ACC-",
+      "fields": [
+       {
+        "name": "company_name",
+        "kind": "company"
+       },
+       {
+        "name": "country_code",
+        "kind": "country_code"
+       },
+       {
+        "name": "industry",
+        "kind": "choice",
+        "values": [
+         "fintech",
+         "retail",
+         "healthcare",
+         "education",
+         "media",
+         "manufacturing"
+        ]
+       },
+       {
+        "name": "company_size",
+        "kind": "choice",
+        "values": [
+         "1-10",
+         "11-50",
+         "51-200",
+         "201-1000",
+         "1000+"
+        ],
+        "weights": [
+         30,
+         30,
+         22,
+         12,
+         6
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "subs",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Subscriptions",
+     "config": {
+      "event_type": "subscription_started",
+      "id_field": "subscription_id",
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 86400
+      },
+      "fields": [
+       {
+        "name": "plan",
+        "kind": "choice",
+        "values": [
+         "free",
+         "starter",
+         "pro",
+         "enterprise"
+        ],
+        "weights": [
+         35,
+         30,
+         27,
+         8
+        ]
+       },
+       {
+        "name": "billing_cycle",
+        "kind": "choice",
+        "values": [
+         "monthly",
+         "annual"
+        ],
+        "weights": [
+         70,
+         30
+        ]
+       },
+       {
+        "name": "mrr",
+        "kind": "float",
+        "min": 0,
+        "max": 20000,
+        "dist": "lognormal",
+        "median": 180
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "users",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 190
+    },
+    "data": {
+     "kind": "event",
+     "label": "Users / seats",
+     "config": {
+      "event_type": "user_invited",
+      "id_field": "user_id",
+      "count": {
+       "kind": "uniform",
+       "min": 2,
+       "max": 25
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 172800
+      },
+      "fields": [
+       {
+        "name": "email",
+        "kind": "email"
+       },
+       {
+        "name": "role",
+        "kind": "choice",
+        "values": [
+         "owner",
+         "admin",
+         "member",
+         "viewer"
+        ],
+        "weights": [
+         5,
+         15,
+         60,
+         20
+        ]
+       },
+       {
+        "name": "timezone_offset",
+        "kind": "choice",
+        "values": [
+         -8,
+         -5,
+         0,
+         1,
+         5.5,
+         8,
+         9
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "logins",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Logins",
+     "config": {
+      "event_type": "user_login",
+      "id_field": "session_id",
+      "count": {
+       "kind": "poisson",
+       "mean": 35
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 259200
+      },
+      "fields": [
+       {
+        "name": "ip_address",
+        "kind": "ip"
+       },
+       {
+        "name": "browser",
+        "kind": "browser"
+       },
+       {
+        "name": "os",
+        "kind": "os"
+       },
+       {
+        "name": "auth_method",
+        "kind": "choice",
+        "values": [
+         "password",
+         "sso",
+         "magic_link",
+         "2fa"
+        ],
+        "weights": [
+         35,
+         40,
+         10,
+         15
+        ]
+       },
+       {
+        "name": "success",
+        "kind": "bool",
+        "p": 0.97
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "usage",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Feature usage",
+     "config": {
+      "event_type": "feature_used",
+      "count": {
+       "kind": "poisson",
+       "mean": 6
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 240
+      },
+      "fields": [
+       {
+        "name": "feature",
+        "kind": "choice",
+        "values": [
+         "dashboard",
+         "reports",
+         "export",
+         "api",
+         "integrations",
+         "automation",
+         "billing",
+         "settings"
+        ],
+        "weights": [
+         30,
+         18,
+         8,
+         12,
+         8,
+         10,
+         4,
+         10
+        ]
+       },
+       {
+        "name": "duration_secs",
+        "kind": "int",
+        "min": 1,
+        "max": 3600,
+        "dist": "lognormal",
+        "median": 45
+       },
+       {
+        "name": "api_calls",
+        "kind": "int",
+        "min": 0,
+        "max": 500,
+        "dist": "exponential",
+        "mean": 12
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "invoices",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 190
+    },
+    "data": {
+     "kind": "event",
+     "label": "Invoices",
+     "config": {
+      "event_type": "invoice_issued",
+      "id_field": "invoice_id",
+      "id_format": "sequence",
+      "id_prefix": "INV-",
+      "inherit": [
+       "account_id",
+       "subscription_id",
+       "mrr"
+      ],
+      "count": {
+       "kind": "uniform",
+       "min": 3,
+       "max": 6
+      },
+      "delay": {
+       "kind": "fixed",
+       "mean_secs": 2592000
+      },
+      "fields": [
+       {
+        "name": "amount_due",
+        "kind": "expr",
+        "expr": "mrr"
+       },
+       {
+        "name": "tax_pct",
+        "kind": "choice",
+        "values": [
+         0,
+         5,
+         18,
+         20
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "payment",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 190
+    },
+    "data": {
+     "kind": "router",
+     "label": "Invoice payment",
+     "config": {
+      "mode": "probability",
+      "routes": [
+       {
+        "name": "paid",
+        "weight": 90
+       },
+       {
+        "name": "failed",
+        "weight": 7
+       },
+       {
+        "name": "disputed",
+        "weight": 3
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "churn",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 340
+    },
+    "data": {
+     "kind": "filter",
+     "label": "Churned accounts",
+     "config": {
+      "probability": 0.08
+     }
+    }
+   },
+   {
+    "id": "churn_ev",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 340
+    },
+    "data": {
+     "kind": "event",
+     "label": "Churn events",
+     "config": {
+      "event_type": "subscription_cancelled",
+      "inherit": [
+       "account_id",
+       "subscription_id"
+      ],
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 7776000
+      },
+      "fields": [
+       {
+        "name": "reason",
+        "kind": "choice",
+        "values": [
+         "price",
+         "missing_feature",
+         "switched_competitor",
+         "company_closed",
+         "poor_support"
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "dau",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 490
+    },
+    "data": {
+     "kind": "aggregate",
+     "label": "Daily active users",
+     "config": {
+      "group_by": [],
+      "window_secs": 86400,
+      "aggregations": [
+       {
+        "op": "count_distinct",
+        "field": "user_id",
+        "as": "dau"
+       },
+       {
+        "op": "count",
+        "as": "logins"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "k_accounts",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 340
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 accounts",
+     "config": {
+      "topic": "accounts",
+      "key_field": "account_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_accounts",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 490
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 accounts",
+     "config": {
+      "table": "accounts"
+     }
+    }
+   },
+   {
+    "id": "dk_accounts",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 640
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 accounts",
+     "config": {
+      "table": "accounts"
+     }
+    }
+   },
+   {
+    "id": "k_users",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 490
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 users",
+     "config": {
+      "topic": "users",
+      "key_field": "account_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_users",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 640
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 users",
+     "config": {
+      "table": "users"
+     }
+    }
+   },
+   {
+    "id": "dk_users",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 790
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 users",
+     "config": {
+      "table": "users"
+     }
+    }
+   },
+   {
+    "id": "k_auth_events",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 640
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 auth_events",
+     "config": {
+      "topic": "auth_events",
+      "key_field": "user_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "k_product_usage",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 40
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 product_usage",
+     "config": {
+      "topic": "product_usage",
+      "key_field": "account_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "k_invoices",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 790
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 invoices",
+     "config": {
+      "topic": "invoices",
+      "key_field": "account_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_invoices",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 940
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 invoices",
+     "config": {
+      "table": "invoices"
+     }
+    }
+   },
+   {
+    "id": "dk_invoices",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 1090
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 invoices",
+     "config": {
+      "table": "invoices"
+     }
+    }
+   },
+   {
+    "id": "f_failed_payments",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 190
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 failed_payments",
+     "config": {
+      "name": "failed_payments",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_failed_payments",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 failed_payments",
+     "config": {
+      "table": "failed_payments"
+     }
+    }
+   },
+   {
+    "id": "dk_failed_payments",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 failed_payments",
+     "config": {
+      "table": "failed_payments"
+     }
+    }
+   },
+   {
+    "id": "f_churn",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 640
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 churn",
+     "config": {
+      "name": "churn",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_churn",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 790
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 churn",
+     "config": {
+      "table": "churn"
+     }
+    }
+   },
+   {
+    "id": "dk_churn",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 940
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 churn",
+     "config": {
+      "table": "churn"
+     }
+    }
+   },
+   {
+    "id": "f_daily_active_users",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 1090
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 daily_active_users",
+     "config": {
+      "name": "daily_active_users",
+      "format": "parquet"
+     }
+    }
+   },
+   {
+    "id": "pg_daily_active_users",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 1240
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 daily_active_users",
+     "config": {
+      "table": "daily_active_users"
+     }
+    }
+   },
+   {
+    "id": "dk_daily_active_users",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 1390
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 daily_active_users",
+     "config": {
+      "table": "daily_active_users"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e-companies-active-subs",
+    "source": "companies",
+    "target": "subs",
+    "sourceHandle": "active",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-companies-active-users",
+    "source": "companies",
+    "target": "users",
+    "sourceHandle": "active",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-users-out-logins",
+    "source": "users",
+    "target": "logins",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-logins-out-usage",
+    "source": "logins",
+    "target": "usage",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-subs-out-invoices",
+    "source": "subs",
+    "target": "invoices",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-invoices-out-payment",
+    "source": "invoices",
+    "target": "payment",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-subs-out-churn",
+    "source": "subs",
+    "target": "churn",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-churn-out-churn_ev",
+    "source": "churn",
+    "target": "churn_ev",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-logins-out-dau",
+    "source": "logins",
+    "target": "dau",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-companies-out-k_accounts",
+    "source": "companies",
+    "target": "k_accounts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-companies-out-pg_accounts",
+    "source": "companies",
+    "target": "pg_accounts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-companies-out-dk_accounts",
+    "source": "companies",
+    "target": "dk_accounts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-users-out-k_users",
+    "source": "users",
+    "target": "k_users",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-users-out-pg_users",
+    "source": "users",
+    "target": "pg_users",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-users-out-dk_users",
+    "source": "users",
+    "target": "dk_users",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-logins-out-k_auth_events",
+    "source": "logins",
+    "target": "k_auth_events",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-usage-out-k_product_usage",
+    "source": "usage",
+    "target": "k_product_usage",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-invoices-out-k_invoices",
+    "source": "invoices",
+    "target": "k_invoices",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-invoices-out-pg_invoices",
+    "source": "invoices",
+    "target": "pg_invoices",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-invoices-out-dk_invoices",
+    "source": "invoices",
+    "target": "dk_invoices",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-payment-failed-f_failed_payments",
+    "source": "payment",
+    "target": "f_failed_payments",
+    "sourceHandle": "failed",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-payment-failed-pg_failed_payments",
+    "source": "payment",
+    "target": "pg_failed_payments",
+    "sourceHandle": "failed",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-payment-failed-dk_failed_payments",
+    "source": "payment",
+    "target": "dk_failed_payments",
+    "sourceHandle": "failed",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-churn_ev-out-f_churn",
+    "source": "churn_ev",
+    "target": "f_churn",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-churn_ev-out-pg_churn",
+    "source": "churn_ev",
+    "target": "pg_churn",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-churn_ev-out-dk_churn",
+    "source": "churn_ev",
+    "target": "dk_churn",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-dau-out-f_daily_active_users",
+    "source": "dau",
+    "target": "f_daily_active_users",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-dau-out-pg_daily_active_users",
+    "source": "dau",
+    "target": "pg_daily_active_users",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-dau-out-dk_daily_active_users",
+    "source": "dau",
+    "target": "dk_daily_active_users",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   }
+  ]
+ }
+}

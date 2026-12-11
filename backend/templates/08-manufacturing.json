@@ -1,0 +1,698 @@
+{
+ "id": "08-manufacturing",
+ "name": "Smart factory (IoT)",
+ "domain": "manufacturing",
+ "description": "Machines on production lines stream sensor readings; readings over thresholds raise maintenance alerts; hourly production batches are quality-checked (pass / rework / scrap); sensor averages are aggregated hourly per line.",
+ "version": 0,
+ "settings": {
+  "users": 60,
+  "seed": 42,
+  "start_time": "2026-11-01T00:00:00Z",
+  "end_time": "2026-11-15T00:00:00Z",
+  "postgres": {
+   "enabled": true,
+   "schema": "public"
+  },
+  "duckdb": {
+   "enabled": true,
+   "file": "simulator.duckdb"
+  },
+  "realism": {
+   "daily_profile": "flat",
+   "weekend_factor": 0.8,
+   "monthly_factors": {}
+  }
+ },
+ "workflow": {
+  "nodes": [
+   {
+    "id": "machines",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 40
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Machines",
+     "config": {
+      "entity": "machine",
+      "id_format": "sequence",
+      "id_prefix": "MCH-",
+      "fields": [
+       {
+        "name": "line",
+        "kind": "choice",
+        "values": [
+         "L1",
+         "L2",
+         "L3",
+         "L4"
+        ]
+       },
+       {
+        "name": "machine_type",
+        "kind": "choice",
+        "values": [
+         "cnc",
+         "press",
+         "robot_arm",
+         "conveyor",
+         "furnace"
+        ]
+       },
+       {
+        "name": "vendor",
+        "kind": "company"
+       },
+       {
+        "name": "install_year",
+        "kind": "int",
+        "min": 2008,
+        "max": 2026
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "readings",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Sensor readings",
+     "config": {
+      "event_type": "sensor_reading",
+      "count": {
+       "kind": "fixed",
+       "value": 400
+      },
+      "delay": {
+       "kind": "fixed",
+       "mean_secs": 3000
+      },
+      "inherit": [
+       "machine_id"
+      ],
+      "fields": [
+       {
+        "name": "line",
+        "kind": "choice",
+        "values": [
+         "L1",
+         "L2",
+         "L3",
+         "L4"
+        ]
+       },
+       {
+        "name": "temperature_c",
+        "kind": "float",
+        "min": 20,
+        "max": 140,
+        "dist": "normal",
+        "mean": 72,
+        "std": 9,
+        "decimals": 2
+       },
+       {
+        "name": "vibration_mm_s",
+        "kind": "float",
+        "min": 0,
+        "max": 20,
+        "dist": "lognormal",
+        "median": 2.4,
+        "sigma": 0.5,
+        "decimals": 2
+       },
+       {
+        "name": "pressure_bar",
+        "kind": "float",
+        "min": 0,
+        "max": 12,
+        "dist": "normal",
+        "mean": 6,
+        "std": 0.8,
+        "decimals": 2
+       },
+       {
+        "name": "rpm",
+        "kind": "int",
+        "min": 0,
+        "max": 6000,
+        "dist": "normal",
+        "mean": 2800,
+        "std": 400
+       },
+       {
+        "name": "power_kw",
+        "kind": "float",
+        "min": 0,
+        "max": 80,
+        "dist": "normal",
+        "mean": 22,
+        "std": 5
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "anomaly",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 40
+    },
+    "data": {
+     "kind": "filter",
+     "label": "Threshold breach",
+     "config": {
+      "condition": "temperature_c > 95 || vibration_mm_s > 7.5 || pressure_bar > 8.5"
+     }
+    }
+   },
+   {
+    "id": "alerts",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Maintenance alerts",
+     "config": {
+      "event_type": "maintenance_alert",
+      "id_field": "alert_id",
+      "inherit": "all",
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "fixed",
+       "mean_secs": 2
+      },
+      "fields": [
+       {
+        "name": "priority",
+        "kind": "choice",
+        "values": [
+         "low",
+         "medium",
+         "high",
+         "critical"
+        ],
+        "weights": [
+         30,
+         40,
+         22,
+         8
+        ]
+       },
+       {
+        "name": "assigned_team",
+        "kind": "choice",
+        "values": [
+         "mechanical",
+         "electrical",
+         "controls"
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "batches",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 190
+    },
+    "data": {
+     "kind": "ticker",
+     "label": "Production batches (hourly)",
+     "config": {
+      "interval_secs": 3600,
+      "per_tick": {
+       "kind": "uniform",
+       "min": 2,
+       "max": 6
+      },
+      "id_field": "batch_id",
+      "event_type": "batch_completed",
+      "fields": [
+       {
+        "name": "machine_id",
+        "kind": "ref",
+        "node": "machines",
+        "fields": [
+         "line"
+        ]
+       },
+       {
+        "name": "sku",
+        "kind": "choice",
+        "values": [
+         "WIDGET-A",
+         "WIDGET-B",
+         "GEAR-12",
+         "BRACKET-7",
+         "VALVE-3"
+        ]
+       },
+       {
+        "name": "units",
+        "kind": "int",
+        "min": 50,
+        "max": 2000,
+        "dist": "normal",
+        "mean": 600,
+        "std": 180
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "qc",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 190
+    },
+    "data": {
+     "kind": "event",
+     "label": "Quality checks",
+     "config": {
+      "event_type": "quality_check",
+      "inherit": "all",
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 900
+      },
+      "fields": [
+       {
+        "name": "qc_result",
+        "kind": "choice",
+        "values": [
+         "pass",
+         "rework",
+         "scrap"
+        ],
+        "weights": [
+         93,
+         5,
+         2
+        ]
+       },
+       {
+        "name": "defects_found",
+        "kind": "int",
+        "min": 0,
+        "max": 40,
+        "dist": "exponential",
+        "mean": 1.5
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "hourly",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 190
+    },
+    "data": {
+     "kind": "aggregate",
+     "label": "Hourly sensor averages",
+     "config": {
+      "group_by": [
+       "machine_id"
+      ],
+      "window_secs": 3600,
+      "aggregations": [
+       {
+        "op": "avg",
+        "field": "temperature_c",
+        "as": "avg_temp"
+       },
+       {
+        "op": "max",
+        "field": "vibration_mm_s",
+        "as": "max_vibration"
+       },
+       {
+        "op": "count",
+        "as": "readings"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "k_sensor_readings",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 340
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 sensor_readings",
+     "config": {
+      "topic": "sensor_readings",
+      "key_field": "machine_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_sensor_readings",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 490
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 sensor_readings",
+     "config": {
+      "table": "sensor_readings"
+     }
+    }
+   },
+   {
+    "id": "dk_sensor_readings",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 640
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 sensor_readings",
+     "config": {
+      "table": "sensor_readings"
+     }
+    }
+   },
+   {
+    "id": "k_maintenance_alerts",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 40
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 maintenance_alerts",
+     "config": {
+      "topic": "maintenance_alerts",
+      "key_field": "machine_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_maintenance_alerts",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 190
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 maintenance_alerts",
+     "config": {
+      "table": "maintenance_alerts"
+     }
+    }
+   },
+   {
+    "id": "dk_maintenance_alerts",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 340
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 maintenance_alerts",
+     "config": {
+      "table": "maintenance_alerts"
+     }
+    }
+   },
+   {
+    "id": "k_quality_checks",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 790
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 quality_checks",
+     "config": {
+      "topic": "quality_checks",
+      "key_field": "batch_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "f_sensor_hourly",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 190
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 sensor_hourly",
+     "config": {
+      "name": "sensor_hourly",
+      "format": "parquet"
+     }
+    }
+   },
+   {
+    "id": "pg_sensor_hourly",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 sensor_hourly",
+     "config": {
+      "table": "sensor_hourly"
+     }
+    }
+   },
+   {
+    "id": "dk_sensor_hourly",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 sensor_hourly",
+     "config": {
+      "table": "sensor_hourly"
+     }
+    }
+   },
+   {
+    "id": "f_machines",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 340
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 machines",
+     "config": {
+      "name": "machines",
+      "format": "csv"
+     }
+    }
+   },
+   {
+    "id": "pg_machines",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 490
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 machines",
+     "config": {
+      "table": "machines"
+     }
+    }
+   },
+   {
+    "id": "dk_machines",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 640
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 machines",
+     "config": {
+      "table": "machines"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e-machines-active-readings",
+    "source": "machines",
+    "target": "readings",
+    "sourceHandle": "active",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-readings-out-anomaly",
+    "source": "readings",
+    "target": "anomaly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-anomaly-out-alerts",
+    "source": "anomaly",
+    "target": "alerts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-batches-out-qc",
+    "source": "batches",
+    "target": "qc",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-readings-out-hourly",
+    "source": "readings",
+    "target": "hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-readings-out-k_sensor_readings",
+    "source": "readings",
+    "target": "k_sensor_readings",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-readings-out-pg_sensor_readings",
+    "source": "readings",
+    "target": "pg_sensor_readings",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-readings-out-dk_sensor_readings",
+    "source": "readings",
+    "target": "dk_sensor_readings",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-alerts-out-k_maintenance_alerts",
+    "source": "alerts",
+    "target": "k_maintenance_alerts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-alerts-out-pg_maintenance_alerts",
+    "source": "alerts",
+    "target": "pg_maintenance_alerts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-alerts-out-dk_maintenance_alerts",
+    "source": "alerts",
+    "target": "dk_maintenance_alerts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-qc-out-k_quality_checks",
+    "source": "qc",
+    "target": "k_quality_checks",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-hourly-out-f_sensor_hourly",
+    "source": "hourly",
+    "target": "f_sensor_hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-hourly-out-pg_sensor_hourly",
+    "source": "hourly",
+    "target": "pg_sensor_hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-hourly-out-dk_sensor_hourly",
+    "source": "hourly",
+    "target": "dk_sensor_hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-machines-out-f_machines",
+    "source": "machines",
+    "target": "f_machines",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-machines-out-pg_machines",
+    "source": "machines",
+    "target": "pg_machines",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-machines-out-dk_machines",
+    "source": "machines",
+    "target": "dk_machines",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   }
+  ]
+ }
+}

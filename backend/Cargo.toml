@@ -1,0 +1,38 @@
+[package]
+name = "datasim"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+apache-avro = "0.23.0"
+arrow = { version = "60.2.0", default-features = false }
+axum = { version = "0.8.9", features = ["ws", "macros"] }
+bollard = "0.22.0"
+bytes = "1.12.2"
+chrono = { version = "0.4.45", features = ["serde"] }
+csv = "1.4.0"
+duckdb = "1.20001.0"   # links DuckDB's prebuilt libduckdb (downloaded at build time), no C++ compile
+evalexpr = { version = "14", features = ["rand"] }
+futures = "0.3.34"
+parking_lot = "0.13.0"
+parquet = { version = "60.2.0", default-features = false, features = ["arrow", "snap", "zstd"] }
+rand = "0.9"
+rand_chacha = "0.9"
+rand_distr = "0.5"
+rskafka = "0.6.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["full"] }
+tokio-postgres = "0.7.19"
+tokio-util = "0.7.20"
+tower-http = { version = "0.7.1", features = ["fs", "cors", "trace"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+uuid = { version = "1.29.3", features = ["v4", "serde"] }
+
+[profile.release]
+opt-level = 3
+codegen-units = 16

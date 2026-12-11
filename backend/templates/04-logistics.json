@@ -1,0 +1,868 @@
+{
+ "id": "04-logistics",
+ "name": "Parcel logistics",
+ "domain": "logistics",
+ "description": "Shipments are created at warehouses, picked up, tracked by GPS pings from vehicles, and delivered after one or more attempts (some fail or are returned). Hourly scan volumes are aggregated per hub.",
+ "version": 0,
+ "settings": {
+  "users": 3000,
+  "seed": 42,
+  "start_time": "2026-06-01T00:00:00Z",
+  "end_time": "2026-12-01T00:00:00Z",
+  "postgres": {
+   "enabled": true,
+   "schema": "public"
+  },
+  "duckdb": {
+   "enabled": true,
+   "file": "simulator.duckdb"
+  },
+  "realism": {
+   "daily_profile": "business",
+   "weekend_factor": 0.7,
+   "monthly_factors": {
+    "11": 1.5,
+    "12": 1.8
+   }
+  }
+ },
+ "workflow": {
+  "nodes": [
+   {
+    "id": "warehouses",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 40
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Hubs & warehouses",
+     "config": {
+      "entity": "hub",
+      "count": 25,
+      "id_format": "sequence",
+      "id_prefix": "HUB-",
+      "fields": [
+       {
+        "name": "hub_city",
+        "kind": "city"
+       },
+       {
+        "name": "hub_country",
+        "kind": "country_code"
+       },
+       {
+        "name": "latitude",
+        "kind": "latitude"
+       },
+       {
+        "name": "longitude",
+        "kind": "longitude"
+       },
+       {
+        "name": "capacity_parcels",
+        "kind": "int",
+        "min": 2000,
+        "max": 80000
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "vehicles",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 190
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Vehicles",
+     "config": {
+      "entity": "vehicle",
+      "count": 300,
+      "id_format": "sequence",
+      "id_prefix": "VH-",
+      "fields": [
+       {
+        "name": "vehicle_type",
+        "kind": "choice",
+        "values": [
+         "bike",
+         "van",
+         "truck",
+         "ev_van"
+        ],
+        "weights": [
+         25,
+         45,
+         15,
+         15
+        ]
+       },
+       {
+        "name": "plate",
+        "kind": "pattern",
+        "pattern": "??-##-????"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "shipments",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 340
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Shipments created",
+     "config": {
+      "entity": "shipment",
+      "id_format": "short",
+      "id_prefix": "SHP-",
+      "users_multiplier": 1,
+      "fields": [
+       {
+        "name": "origin_hub",
+        "kind": "ref",
+        "node": "warehouses",
+        "fields": [
+         "hub_city"
+        ]
+       },
+       {
+        "name": "destination_city",
+        "kind": "city"
+       },
+       {
+        "name": "weight_kg",
+        "kind": "float",
+        "min": 0.1,
+        "max": 60,
+        "dist": "lognormal",
+        "median": 1.8
+       },
+       {
+        "name": "service_level",
+        "kind": "choice",
+        "values": [
+         "economy",
+         "standard",
+         "express"
+        ],
+        "weights": [
+         30,
+         55,
+         15
+        ]
+       },
+       {
+        "name": "declared_value",
+        "kind": "float",
+        "min": 5,
+        "max": 5000,
+        "dist": "lognormal",
+        "median": 60
+       },
+       {
+        "name": "cod",
+        "kind": "bool",
+        "p": 0.18
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "pickup",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Picked up",
+     "config": {
+      "event_type": "shipment_picked_up",
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 14400
+      },
+      "fields": [
+       {
+        "name": "vehicle_id",
+        "kind": "ref",
+        "node": "vehicles",
+        "fields": [
+         "vehicle_type"
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "gps",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "GPS pings",
+     "config": {
+      "event_type": "gps_ping",
+      "inherit": [
+       "shipment_id",
+       "vehicle_id"
+      ],
+      "count": {
+       "kind": "poisson",
+       "mean": 18
+      },
+      "delay": {
+       "kind": "fixed",
+       "mean_secs": 600
+      },
+      "fields": [
+       {
+        "name": "latitude",
+        "kind": "latitude"
+       },
+       {
+        "name": "longitude",
+        "kind": "longitude"
+       },
+       {
+        "name": "speed_kmh",
+        "kind": "float",
+        "min": 0,
+        "max": 110,
+        "dist": "normal",
+        "mean": 38,
+        "std": 18,
+        "decimals": 1
+       },
+       {
+        "name": "battery_pct",
+        "kind": "int",
+        "min": 5,
+        "max": 100
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "attempts",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Delivery attempts",
+     "config": {
+      "event_type": "delivery_attempted",
+      "id_field": "attempt_id",
+      "inherit": "all",
+      "count": {
+       "kind": "geometric",
+       "p": 0.2
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 86400
+      },
+      "fields": [
+       {
+        "name": "result",
+        "kind": "choice",
+        "values": [
+         "delivered",
+         "customer_absent",
+         "address_issue",
+         "refused"
+        ],
+        "weights": [
+         86,
+         8,
+         4,
+         2
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "first_attempt",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 190
+    },
+    "data": {
+     "kind": "event",
+     "label": "First attempt",
+     "config": {
+      "event_type": "delivery_attempted",
+      "id_field": "attempt_id",
+      "inherit": "all",
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 129600
+      },
+      "fields": [
+       {
+        "name": "result",
+        "kind": "choice",
+        "values": [
+         "delivered",
+         "customer_absent",
+         "address_issue",
+         "refused"
+        ],
+        "weights": [
+         86,
+         8,
+         4,
+         2
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "failed",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 40
+    },
+    "data": {
+     "kind": "filter",
+     "label": "Not delivered?",
+     "config": {
+      "condition": "result != \"delivered\""
+     }
+    }
+   },
+   {
+    "id": "returns",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 40
+    },
+    "data": {
+     "kind": "filter",
+     "label": "Returned to sender",
+     "config": {
+      "condition": "result == \"refused\""
+     }
+    }
+   },
+   {
+    "id": "scans",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 340
+    },
+    "data": {
+     "kind": "aggregate",
+     "label": "Hourly scans per hub",
+     "config": {
+      "group_by": [
+       "origin_hub"
+      ],
+      "window_secs": 3600,
+      "aggregations": [
+       {
+        "op": "count",
+        "as": "scans"
+       },
+       {
+        "op": "count_distinct",
+        "field": "shipment_id",
+        "as": "parcels"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "k_shipments",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 shipments",
+     "config": {
+      "topic": "shipments",
+      "key_field": "shipment_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_shipments",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 shipments",
+     "config": {
+      "table": "shipments"
+     }
+    }
+   },
+   {
+    "id": "dk_shipments",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 shipments",
+     "config": {
+      "table": "shipments"
+     }
+    }
+   },
+   {
+    "id": "k_tracking_events",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 tracking_events",
+     "config": {
+      "topic": "tracking_events",
+      "key_field": "shipment_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_tracking_events",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 tracking_events",
+     "config": {
+      "table": "tracking_events"
+     }
+    }
+   },
+   {
+    "id": "dk_tracking_events",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 tracking_events",
+     "config": {
+      "table": "tracking_events"
+     }
+    }
+   },
+   {
+    "id": "k_gps_pings",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 gps_pings",
+     "config": {
+      "topic": "gps_pings",
+      "key_field": "vehicle_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "f_returns",
+    "type": "sim",
+    "position": {
+     "x": 1860,
+     "y": 40
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 returns",
+     "config": {
+      "name": "returns",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_returns",
+    "type": "sim",
+    "position": {
+     "x": 1860,
+     "y": 190
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 returns",
+     "config": {
+      "table": "returns"
+     }
+    }
+   },
+   {
+    "id": "dk_returns",
+    "type": "sim",
+    "position": {
+     "x": 1860,
+     "y": 340
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 returns",
+     "config": {
+      "table": "returns"
+     }
+    }
+   },
+   {
+    "id": "f_hub_scans_hourly",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 340
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 hub_scans_hourly",
+     "config": {
+      "name": "hub_scans_hourly",
+      "format": "parquet"
+     }
+    }
+   },
+   {
+    "id": "pg_hub_scans_hourly",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 490
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 hub_scans_hourly",
+     "config": {
+      "table": "hub_scans_hourly"
+     }
+    }
+   },
+   {
+    "id": "dk_hub_scans_hourly",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 640
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 hub_scans_hourly",
+     "config": {
+      "table": "hub_scans_hourly"
+     }
+    }
+   },
+   {
+    "id": "f_hubs",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 640
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 hubs",
+     "config": {
+      "name": "hubs",
+      "format": "csv"
+     }
+    }
+   },
+   {
+    "id": "pg_hubs",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 790
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 hubs",
+     "config": {
+      "table": "hubs"
+     }
+    }
+   },
+   {
+    "id": "dk_hubs",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 940
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 hubs",
+     "config": {
+      "table": "hubs"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e-shipments-active-pickup",
+    "source": "shipments",
+    "target": "pickup",
+    "sourceHandle": "active",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-pickup-out-gps",
+    "source": "pickup",
+    "target": "gps",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-pickup-out-first_attempt",
+    "source": "pickup",
+    "target": "first_attempt",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-first_attempt-out-failed",
+    "source": "first_attempt",
+    "target": "failed",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-failed-out-attempts",
+    "source": "failed",
+    "target": "attempts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-attempts-out-returns",
+    "source": "attempts",
+    "target": "returns",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-pickup-out-scans",
+    "source": "pickup",
+    "target": "scans",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-shipments-out-k_shipments",
+    "source": "shipments",
+    "target": "k_shipments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-shipments-out-pg_shipments",
+    "source": "shipments",
+    "target": "pg_shipments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-shipments-out-dk_shipments",
+    "source": "shipments",
+    "target": "dk_shipments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-pickup-out-k_tracking_events",
+    "source": "pickup",
+    "target": "k_tracking_events",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-pickup-out-pg_tracking_events",
+    "source": "pickup",
+    "target": "pg_tracking_events",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-pickup-out-dk_tracking_events",
+    "source": "pickup",
+    "target": "dk_tracking_events",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-first_attempt-out-k_tracking_events",
+    "source": "first_attempt",
+    "target": "k_tracking_events",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-first_attempt-out-pg_tracking_events",
+    "source": "first_attempt",
+    "target": "pg_tracking_events",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-first_attempt-out-dk_tracking_events",
+    "source": "first_attempt",
+    "target": "dk_tracking_events",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-attempts-out-k_tracking_events",
+    "source": "attempts",
+    "target": "k_tracking_events",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-attempts-out-pg_tracking_events",
+    "source": "attempts",
+    "target": "pg_tracking_events",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-attempts-out-dk_tracking_events",
+    "source": "attempts",
+    "target": "dk_tracking_events",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-gps-out-k_gps_pings",
+    "source": "gps",
+    "target": "k_gps_pings",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-returns-out-f_returns",
+    "source": "returns",
+    "target": "f_returns",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-returns-out-pg_returns",
+    "source": "returns",
+    "target": "pg_returns",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-returns-out-dk_returns",
+    "source": "returns",
+    "target": "dk_returns",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-scans-out-f_hub_scans_hourly",
+    "source": "scans",
+    "target": "f_hub_scans_hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-scans-out-pg_hub_scans_hourly",
+    "source": "scans",
+    "target": "pg_hub_scans_hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-scans-out-dk_hub_scans_hourly",
+    "source": "scans",
+    "target": "dk_hub_scans_hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-warehouses-out-f_hubs",
+    "source": "warehouses",
+    "target": "f_hubs",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-warehouses-out-pg_hubs",
+    "source": "warehouses",
+    "target": "pg_hubs",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-warehouses-out-dk_hubs",
+    "source": "warehouses",
+    "target": "dk_hubs",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   }
+  ]
+ }
+}

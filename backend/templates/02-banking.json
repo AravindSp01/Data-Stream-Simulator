@@ -1,0 +1,941 @@
+{
+ "id": "02-banking",
+ "name": "Retail banking",
+ "domain": "banking",
+ "description": "Customers open accounts and transact across channels. Balances are tracked per account (declined when overdrawn), merchant transactions reference a merchant directory, and a share of transactions is flagged by a fraud rule. Daily volumes are aggregated per channel.",
+ "version": 0,
+ "settings": {
+  "users": 2000,
+  "seed": 42,
+  "start_time": "2026-06-01T00:00:00Z",
+  "end_time": "2026-12-01T00:00:00Z",
+  "postgres": {
+   "enabled": true,
+   "schema": "public"
+  },
+  "duckdb": {
+   "enabled": true,
+   "file": "simulator.duckdb"
+  },
+  "realism": {
+   "daily_profile": "business",
+   "weekend_factor": 0.6,
+   "monthly_factors": {
+    "12": 1.3
+   }
+  }
+ },
+ "workflow": {
+  "nodes": [
+   {
+    "id": "customers",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 40
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Bank customers",
+     "config": {
+      "entity": "customer",
+      "id_format": "short",
+      "id_prefix": "CUS-",
+      "fields": [
+       {
+        "name": "full_name",
+        "kind": "full_name"
+       },
+       {
+        "name": "email",
+        "kind": "email"
+       },
+       {
+        "name": "phone",
+        "kind": "phone"
+       },
+       {
+        "name": "city",
+        "kind": "city"
+       },
+       {
+        "name": "country_code",
+        "kind": "country_code"
+       },
+       {
+        "name": "age",
+        "kind": "age"
+       },
+       {
+        "name": "occupation",
+        "kind": "job_title"
+       },
+       {
+        "name": "annual_income",
+        "kind": "float",
+        "min": 8000,
+        "max": 900000,
+        "dist": "lognormal",
+        "median": 52000,
+        "decimals": 0
+       },
+       {
+        "name": "kyc_status",
+        "kind": "choice",
+        "values": [
+         "verified",
+         "pending",
+         "rejected"
+        ],
+        "weights": [
+         93,
+         6,
+         1
+        ]
+       },
+       {
+        "name": "risk_band",
+        "kind": "choice",
+        "values": [
+         "low",
+         "medium",
+         "high"
+        ],
+        "weights": [
+         75,
+         20,
+         5
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "merchants",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 190
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Merchants",
+     "config": {
+      "entity": "merchant",
+      "count": 600,
+      "id_format": "sequence",
+      "id_prefix": "M-",
+      "fields": [
+       {
+        "name": "merchant_name",
+        "kind": "company"
+       },
+       {
+        "name": "mcc",
+        "kind": "choice",
+        "values": [
+         "5411 grocery",
+         "5812 restaurants",
+         "5541 fuel",
+         "4111 transit",
+         "5999 retail",
+         "4900 utilities",
+         "7011 hotels",
+         "5732 electronics"
+        ],
+        "weights": [
+         22,
+         18,
+         12,
+         10,
+         18,
+         8,
+         4,
+         8
+        ]
+       },
+       {
+        "name": "merchant_city",
+        "kind": "city"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "accounts",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Accounts opened",
+     "config": {
+      "event_type": "account_opened",
+      "id_field": "account_id",
+      "id_format": "short",
+      "id_prefix": "AC-",
+      "count": {
+       "kind": "uniform",
+       "min": 1,
+       "max": 3
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 604800
+      },
+      "fields": [
+       {
+        "name": "account_type",
+        "kind": "choice",
+        "values": [
+         "savings",
+         "checking",
+         "credit_card",
+         "loan"
+        ],
+        "weights": [
+         45,
+         35,
+         15,
+         5
+        ]
+       },
+       {
+        "name": "iban",
+        "kind": "iban"
+       },
+       {
+        "name": "opening_balance",
+        "kind": "float",
+        "min": 0,
+        "max": 50000,
+        "dist": "lognormal",
+        "median": 1800
+       },
+       {
+        "name": "currency",
+        "kind": "currency"
+       },
+       {
+        "name": "branch",
+        "kind": "choice",
+        "values": [
+         "BR-001",
+         "BR-002",
+         "BR-003",
+         "BR-004",
+         "online"
+        ],
+        "weights": [
+         15,
+         15,
+         10,
+         10,
+         50
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "txns",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Transactions",
+     "config": {
+      "event_type": "transaction",
+      "id_field": "transaction_id",
+      "inherit": [
+       "customer_id",
+       "account_id",
+       "currency"
+      ],
+      "count": {
+       "kind": "poisson",
+       "mean": 45
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 259200
+      },
+      "fields": [
+       {
+        "name": "txn_type",
+        "kind": "choice",
+        "values": [
+         "debit",
+         "credit"
+        ],
+        "weights": [
+         78,
+         22
+        ]
+       },
+       {
+        "name": "channel",
+        "kind": "choice",
+        "values": [
+         "card_pos",
+         "card_online",
+         "upi",
+         "atm",
+         "transfer",
+         "direct_debit"
+        ],
+        "weights": [
+         30,
+         22,
+         20,
+         8,
+         12,
+         8
+        ]
+       },
+       {
+        "name": "amount",
+        "kind": "float",
+        "min": 0.5,
+        "max": 25000,
+        "dist": "lognormal",
+        "median": 42
+       },
+       {
+        "name": "merchant_id",
+        "kind": "ref",
+        "node": "merchants",
+        "fields": [
+         "merchant_name",
+         "mcc"
+        ]
+       },
+       {
+        "name": "device_id",
+        "kind": "pattern",
+        "pattern": "DEV-******"
+       },
+       {
+        "name": "ip_address",
+        "kind": "ip"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "balance",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 40
+    },
+    "data": {
+     "kind": "counter",
+     "label": "Running balance",
+     "config": {
+      "key_field": "account_id",
+      "initial": 500,
+      "initial_max": 20000,
+      "delta": "if(txn_type == \"credit\", amount, -amount)",
+      "reject_when": "state < -500",
+      "state_field": "balance_after"
+     }
+    }
+   },
+   {
+    "id": "fraud",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 40
+    },
+    "data": {
+     "kind": "filter",
+     "label": "Fraud rule",
+     "config": {
+      "condition": "amount > 3000 && channel == \"card_online\"",
+      "probability": 0.6
+     }
+    }
+   },
+   {
+    "id": "alerts",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Fraud alerts",
+     "config": {
+      "event_type": "fraud_alert",
+      "id_field": "alert_id",
+      "inherit": [
+       "customer_id",
+       "account_id",
+       "transaction_id"
+      ],
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 5
+      },
+      "fields": [
+       {
+        "name": "score",
+        "kind": "float",
+        "min": 0.6,
+        "max": 1,
+        "decimals": 3
+       },
+       {
+        "name": "rule",
+        "kind": "choice",
+        "values": [
+         "velocity",
+         "geo_mismatch",
+         "amount_spike",
+         "new_device"
+        ]
+       },
+       {
+        "name": "action",
+        "kind": "choice",
+        "values": [
+         "block",
+         "step_up_auth",
+         "review"
+        ],
+        "weights": [
+         30,
+         50,
+         20
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "daily",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 190
+    },
+    "data": {
+     "kind": "aggregate",
+     "label": "Daily volume by channel",
+     "config": {
+      "group_by": [
+       "channel"
+      ],
+      "window_secs": 86400,
+      "aggregations": [
+       {
+        "op": "count",
+        "as": "txn_count"
+       },
+       {
+        "op": "sum",
+        "field": "amount",
+        "as": "total_amount"
+       },
+       {
+        "op": "count_distinct",
+        "field": "account_id",
+        "as": "active_accounts"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "k_bank_customers",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 bank_customers",
+     "config": {
+      "topic": "bank_customers",
+      "key_field": "customer_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_bank_customers",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 bank_customers",
+     "config": {
+      "table": "bank_customers"
+     }
+    }
+   },
+   {
+    "id": "dk_bank_customers",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 bank_customers",
+     "config": {
+      "table": "bank_customers"
+     }
+    }
+   },
+   {
+    "id": "k_accounts",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 accounts",
+     "config": {
+      "topic": "accounts",
+      "key_field": "customer_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_accounts",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 accounts",
+     "config": {
+      "table": "accounts"
+     }
+    }
+   },
+   {
+    "id": "dk_accounts",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 accounts",
+     "config": {
+      "table": "accounts"
+     }
+    }
+   },
+   {
+    "id": "k_transactions",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 340
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 transactions",
+     "config": {
+      "topic": "transactions",
+      "key_field": "account_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_transactions",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 490
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 transactions",
+     "config": {
+      "table": "transactions"
+     }
+    }
+   },
+   {
+    "id": "dk_transactions",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 640
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 transactions",
+     "config": {
+      "table": "transactions"
+     }
+    }
+   },
+   {
+    "id": "k_fraud_alerts",
+    "type": "sim",
+    "position": {
+     "x": 1860,
+     "y": 40
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 fraud_alerts",
+     "config": {
+      "topic": "fraud_alerts",
+      "key_field": "account_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "f_declined_transactions",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 790
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 declined_transactions",
+     "config": {
+      "name": "declined_transactions",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_declined_transactions",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 940
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 declined_transactions",
+     "config": {
+      "table": "declined_transactions"
+     }
+    }
+   },
+   {
+    "id": "dk_declined_transactions",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 1090
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 declined_transactions",
+     "config": {
+      "table": "declined_transactions"
+     }
+    }
+   },
+   {
+    "id": "f_daily_channel_volume",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 190
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 daily_channel_volume",
+     "config": {
+      "name": "daily_channel_volume",
+      "format": "parquet"
+     }
+    }
+   },
+   {
+    "id": "pg_daily_channel_volume",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 daily_channel_volume",
+     "config": {
+      "table": "daily_channel_volume"
+     }
+    }
+   },
+   {
+    "id": "dk_daily_channel_volume",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 daily_channel_volume",
+     "config": {
+      "table": "daily_channel_volume"
+     }
+    }
+   },
+   {
+    "id": "f_merchants",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 640
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 merchants",
+     "config": {
+      "name": "merchants",
+      "format": "csv"
+     }
+    }
+   },
+   {
+    "id": "pg_merchants",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 790
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 merchants",
+     "config": {
+      "table": "merchants"
+     }
+    }
+   },
+   {
+    "id": "dk_merchants",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 940
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 merchants",
+     "config": {
+      "table": "merchants"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e-customers-active-accounts",
+    "source": "customers",
+    "target": "accounts",
+    "sourceHandle": "active",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-accounts-out-txns",
+    "source": "accounts",
+    "target": "txns",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-txns-out-balance",
+    "source": "txns",
+    "target": "balance",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-balance-out-fraud",
+    "source": "balance",
+    "target": "fraud",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-fraud-out-alerts",
+    "source": "fraud",
+    "target": "alerts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-balance-out-daily",
+    "source": "balance",
+    "target": "daily",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-customers-out-k_bank_customers",
+    "source": "customers",
+    "target": "k_bank_customers",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-customers-out-pg_bank_customers",
+    "source": "customers",
+    "target": "pg_bank_customers",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-customers-out-dk_bank_customers",
+    "source": "customers",
+    "target": "dk_bank_customers",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-accounts-out-k_accounts",
+    "source": "accounts",
+    "target": "k_accounts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-accounts-out-pg_accounts",
+    "source": "accounts",
+    "target": "pg_accounts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-accounts-out-dk_accounts",
+    "source": "accounts",
+    "target": "dk_accounts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-balance-out-k_transactions",
+    "source": "balance",
+    "target": "k_transactions",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-balance-out-pg_transactions",
+    "source": "balance",
+    "target": "pg_transactions",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-balance-out-dk_transactions",
+    "source": "balance",
+    "target": "dk_transactions",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-alerts-out-k_fraud_alerts",
+    "source": "alerts",
+    "target": "k_fraud_alerts",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-balance-rejected-f_declined_transactions",
+    "source": "balance",
+    "target": "f_declined_transactions",
+    "sourceHandle": "rejected",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-balance-rejected-pg_declined_transactions",
+    "source": "balance",
+    "target": "pg_declined_transactions",
+    "sourceHandle": "rejected",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-balance-rejected-dk_declined_transactions",
+    "source": "balance",
+    "target": "dk_declined_transactions",
+    "sourceHandle": "rejected",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-daily-out-f_daily_channel_volume",
+    "source": "daily",
+    "target": "f_daily_channel_volume",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-daily-out-pg_daily_channel_volume",
+    "source": "daily",
+    "target": "pg_daily_channel_volume",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-daily-out-dk_daily_channel_volume",
+    "source": "daily",
+    "target": "dk_daily_channel_volume",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-merchants-out-f_merchants",
+    "source": "merchants",
+    "target": "f_merchants",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-merchants-out-pg_merchants",
+    "source": "merchants",
+    "target": "pg_merchants",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-merchants-out-dk_merchants",
+    "source": "merchants",
+    "target": "dk_merchants",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   }
+  ]
+ }
+}

@@ -1,0 +1,1805 @@
+{
+ "id": "01-ecommerce",
+ "name": "E-commerce store",
+ "domain": "ecommerce",
+ "description": "Customers browse a web/app store: sessions \u2192 page views \u2192 product views \u2192 cart / wishlist / buy now \u2192 checkout \u2192 inventory check \u2192 payment \u2192 shipment. Every page visit lands in page_views, every funnel checkpoint in the funnel stream, and revenue is aggregated hourly.",
+ "version": 0,
+ "settings": {
+  "users": 2000,
+  "seed": 42,
+  "start_time": "2026-06-01T00:00:00Z",
+  "end_time": "2026-12-01T00:00:00Z",
+  "postgres": {
+   "enabled": true,
+   "schema": "public"
+  },
+  "duckdb": {
+   "enabled": true,
+   "file": "simulator.duckdb"
+  },
+  "realism": {
+   "daily_profile": "consumer",
+   "weekend_factor": 1.3,
+   "monthly_factors": {
+    "11": 1.6,
+    "12": 1.9
+   }
+  }
+ },
+ "workflow": {
+  "nodes": [
+   {
+    "id": "customers",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 40
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Customers",
+     "config": {
+      "entity": "customer",
+      "fields": [
+       {
+        "name": "first_name",
+        "kind": "first_name"
+       },
+       {
+        "name": "last_name",
+        "kind": "last_name"
+       },
+       {
+        "name": "email",
+        "kind": "email"
+       },
+       {
+        "name": "phone",
+        "kind": "phone"
+       },
+       {
+        "name": "city",
+        "kind": "city"
+       },
+       {
+        "name": "country",
+        "kind": "country"
+       },
+       {
+        "name": "country_code",
+        "kind": "country_code"
+       },
+       {
+        "name": "age",
+        "kind": "age"
+       },
+       {
+        "name": "gender",
+        "kind": "gender"
+       },
+       {
+        "name": "segment",
+        "kind": "choice",
+        "values": [
+         "new",
+         "regular",
+         "loyal",
+         "vip"
+        ],
+        "weights": [
+         40,
+         35,
+         20,
+         5
+        ]
+       },
+       {
+        "name": "signup_channel",
+        "kind": "choice",
+        "values": [
+         "web",
+         "android_app",
+         "ios_app",
+         "marketplace"
+        ],
+        "weights": [
+         45,
+         30,
+         20,
+         5
+        ]
+       },
+       {
+        "name": "marketing_opt_in",
+        "kind": "bool",
+        "p": 0.62
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "products",
+    "type": "sim",
+    "position": {
+     "x": 60,
+     "y": 190
+    },
+    "data": {
+     "kind": "entity",
+     "label": "Product catalogue",
+     "config": {
+      "entity": "product",
+      "count": 800,
+      "id_format": "sequence",
+      "id_prefix": "SKU-",
+      "fields": [
+       {
+        "name": "product_name",
+        "kind": "product_name"
+       },
+       {
+        "name": "category",
+        "kind": "choice",
+        "values": [
+         "Electronics",
+         "Fashion",
+         "Home & Kitchen",
+         "Beauty",
+         "Sports",
+         "Books",
+         "Grocery",
+         "Toys"
+        ],
+        "weights": [
+         18,
+         24,
+         15,
+         10,
+         9,
+         8,
+         11,
+         5
+        ]
+       },
+       {
+        "name": "brand",
+        "kind": "choice",
+        "values": [
+         "Nimbus",
+         "Acme",
+         "Orbit",
+         "Lumen",
+         "Kestrel",
+         "Vanta",
+         "Pebble",
+         "Atlas"
+        ]
+       },
+       {
+        "name": "price",
+        "kind": "float",
+        "min": 1.5,
+        "max": 2500,
+        "dist": "lognormal",
+        "median": 32,
+        "sigma": 1.0
+       },
+       {
+        "name": "rating",
+        "kind": "float",
+        "min": 1,
+        "max": 5,
+        "dist": "normal",
+        "mean": 4.1,
+        "std": 0.5,
+        "decimals": 1
+       },
+       {
+        "name": "is_active",
+        "kind": "bool",
+        "p": 0.97
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "sessions",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Web/App sessions",
+     "config": {
+      "event_type": "session_started",
+      "id_field": "session_id",
+      "count": {
+       "kind": "poisson",
+       "mean": 4
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 864000
+      },
+      "fields": [
+       {
+        "name": "device_type",
+        "kind": "device_type"
+       },
+       {
+        "name": "os",
+        "kind": "os"
+       },
+       {
+        "name": "os_version",
+        "kind": "os_version"
+       },
+       {
+        "name": "browser",
+        "kind": "browser"
+       },
+       {
+        "name": "screen_resolution",
+        "kind": "screen_resolution"
+       },
+       {
+        "name": "app_version",
+        "kind": "app_version"
+       },
+       {
+        "name": "ip_address",
+        "kind": "ip"
+       },
+       {
+        "name": "user_agent",
+        "kind": "user_agent"
+       },
+       {
+        "name": "city",
+        "kind": "city"
+       },
+       {
+        "name": "country_code",
+        "kind": "country_code"
+       },
+       {
+        "name": "traffic_source",
+        "kind": "choice",
+        "values": [
+         "organic",
+         "paid_search",
+         "social",
+         "email",
+         "direct",
+         "referral",
+         "push"
+        ],
+        "weights": [
+         30,
+         20,
+         15,
+         10,
+         15,
+         5,
+         5
+        ]
+       },
+       {
+        "name": "landing_page",
+        "kind": "choice",
+        "values": [
+         "home",
+         "category",
+         "product",
+         "search",
+         "deal"
+        ],
+        "weights": [
+         45,
+         20,
+         20,
+         10,
+         5
+        ]
+       },
+       {
+        "name": "language",
+        "kind": "choice",
+        "values": [
+         "en",
+         "hi",
+         "es",
+         "pt",
+         "de",
+         "fr",
+         "ja"
+        ],
+        "weights": [
+         50,
+         10,
+         12,
+         8,
+         7,
+         7,
+         6
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "page_views",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Page views (visits)",
+     "config": {
+      "event_type": "page_viewed",
+      "id_field": "page_view_id",
+      "count": {
+       "kind": "poisson",
+       "mean": 7
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 35
+      },
+      "fields": [
+       {
+        "name": "page_type",
+        "kind": "choice",
+        "values": [
+         "home",
+         "category",
+         "search",
+         "product",
+         "cart",
+         "account",
+         "deals"
+        ],
+        "weights": [
+         25,
+         20,
+         12,
+         28,
+         7,
+         4,
+         4
+        ]
+       },
+       {
+        "name": "page_id",
+        "kind": "pattern",
+        "pattern": "PG-####"
+       },
+       {
+        "name": "referrer_page",
+        "kind": "pattern",
+        "pattern": "PG-####"
+       },
+       {
+        "name": "time_on_page_secs",
+        "kind": "int",
+        "min": 1,
+        "max": 900,
+        "dist": "lognormal",
+        "median": 28
+       },
+       {
+        "name": "scroll_depth_pct",
+        "kind": "int",
+        "min": 0,
+        "max": 100
+       },
+       {
+        "name": "load_time_ms",
+        "kind": "int",
+        "min": 80,
+        "max": 6000,
+        "dist": "lognormal",
+        "median": 650
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "product_views",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 190
+    },
+    "data": {
+     "kind": "event",
+     "label": "Product clicks",
+     "config": {
+      "event_type": "product_viewed",
+      "count": {
+       "kind": "poisson",
+       "mean": 4
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 50
+      },
+      "fields": [
+       {
+        "name": "product_id",
+        "kind": "ref",
+        "node": "products",
+        "fields": [
+         "category",
+         "brand",
+         "price"
+        ]
+       },
+       {
+        "name": "click_source",
+        "kind": "choice",
+        "values": [
+         "home_feed",
+         "category_grid",
+         "search_results",
+         "recommendation",
+         "deal_banner"
+        ],
+        "weights": [
+         25,
+         30,
+         25,
+         15,
+         5
+        ]
+       },
+       {
+        "name": "list_position",
+        "kind": "int",
+        "min": 1,
+        "max": 48,
+        "dist": "exponential",
+        "mean": 6
+       },
+       {
+        "name": "images_viewed",
+        "kind": "int",
+        "min": 0,
+        "max": 8
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "action",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 40
+    },
+    "data": {
+     "kind": "router",
+     "label": "Product action",
+     "config": {
+      "mode": "probability",
+      "routes": [
+       {
+        "name": "add_to_cart",
+        "weight": 14
+       },
+       {
+        "name": "wishlist",
+        "weight": 6
+       },
+       {
+        "name": "buy_now",
+        "weight": 3
+       },
+       {
+        "name": "no_action",
+        "weight": 77
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "cart",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Add to cart",
+     "config": {
+      "event_type": "cart_item_added",
+      "id_field": "cart_item_id",
+      "inherit": "all",
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 25
+      },
+      "fields": [
+       {
+        "name": "quantity",
+        "kind": "int",
+        "min": 1,
+        "max": 4,
+        "dist": "exponential",
+        "mean": 1.4
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "wishlist",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 190
+    },
+    "data": {
+     "kind": "event",
+     "label": "Wishlist",
+     "config": {
+      "event_type": "wishlist_added",
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 20
+      },
+      "inherit": [
+       "customer_id",
+       "session_id",
+       "product_id"
+      ]
+     }
+    }
+   },
+   {
+    "id": "buy_now",
+    "type": "sim",
+    "position": {
+     "x": 1260,
+     "y": 340
+    },
+    "data": {
+     "kind": "event",
+     "label": "Buy now",
+     "config": {
+      "event_type": "buy_now_clicked",
+      "inherit": "all",
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 10
+      },
+      "fields": [
+       {
+        "name": "quantity",
+        "kind": "const",
+        "value": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "checkout",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Checkout / order",
+     "config": {
+      "event_type": "order_placed",
+      "id_field": "order_id",
+      "id_format": "short",
+      "id_prefix": "ORD-",
+      "inherit": "all",
+      "count": {
+       "kind": "bernoulli",
+       "p": 0.42
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 240
+      },
+      "fields": [
+       {
+        "name": "payment_method",
+        "kind": "choice",
+        "values": [
+         "card",
+         "upi",
+         "wallet",
+         "netbanking",
+         "cod",
+         "bnpl"
+        ],
+        "weights": [
+         38,
+         25,
+         12,
+         8,
+         12,
+         5
+        ]
+       },
+       {
+        "name": "shipping_method",
+        "kind": "choice",
+        "values": [
+         "standard",
+         "express",
+         "same_day",
+         "pickup"
+        ],
+        "weights": [
+         60,
+         25,
+         8,
+         7
+        ]
+       },
+       {
+        "name": "discount_pct",
+        "kind": "choice",
+        "values": [
+         0,
+         0,
+         0,
+         5,
+         10,
+         15,
+         20
+        ]
+       },
+       {
+        "name": "amount",
+        "kind": "expr",
+        "expr": "round(price * quantity * (100 - discount_pct)) / 100"
+       },
+       {
+        "name": "currency",
+        "kind": "const",
+        "value": "USD"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "inventory",
+    "type": "sim",
+    "position": {
+     "x": 1860,
+     "y": 40
+    },
+    "data": {
+     "kind": "counter",
+     "label": "Inventory check",
+     "config": {
+      "key_field": "product_id",
+      "initial": 40,
+      "initial_max": 400,
+      "delta": "-quantity",
+      "reject_when": "state < 0",
+      "state_field": "stock_after_order",
+      "refill_to": 300
+     }
+    }
+   },
+   {
+    "id": "payments",
+    "type": "sim",
+    "position": {
+     "x": 2160,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Payment attempts",
+     "config": {
+      "event_type": "payment_attempted",
+      "id_field": "payment_id",
+      "inherit": [
+       "order_id",
+       "customer_id",
+       "session_id",
+       "amount",
+       "currency",
+       "payment_method"
+      ],
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 20
+      },
+      "fields": [
+       {
+        "name": "payment_status",
+        "kind": "choice",
+        "values": [
+         "success",
+         "failed",
+         "pending"
+        ],
+        "weights": [
+         92,
+         6,
+         2
+        ]
+       },
+       {
+        "name": "gateway",
+        "kind": "choice",
+        "values": [
+         "stripe",
+         "razorpay",
+         "adyen",
+         "paypal"
+        ],
+        "weights": [
+         35,
+         30,
+         20,
+         15
+        ]
+       },
+       {
+        "name": "card_brand",
+        "kind": "card_brand"
+       },
+       {
+        "name": "risk_score",
+        "kind": "float",
+        "min": 0,
+        "max": 1,
+        "dist": "exponential",
+        "mean": 0.12,
+        "decimals": 3
+       },
+       {
+        "name": "latency_ms",
+        "kind": "int",
+        "min": 40,
+        "max": 4000,
+        "dist": "lognormal",
+        "median": 380
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "paid",
+    "type": "sim",
+    "position": {
+     "x": 2460,
+     "y": 40
+    },
+    "data": {
+     "kind": "filter",
+     "label": "Payment succeeded?",
+     "config": {
+      "condition": "payment_status == \"success\""
+     }
+    }
+   },
+   {
+    "id": "shipments",
+    "type": "sim",
+    "position": {
+     "x": 2760,
+     "y": 40
+    },
+    "data": {
+     "kind": "event",
+     "label": "Shipments",
+     "config": {
+      "event_type": "order_shipped",
+      "id_field": "shipment_id",
+      "inherit": [
+       "order_id",
+       "customer_id"
+      ],
+      "count": {
+       "kind": "fixed",
+       "value": 1
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 129600
+      },
+      "fields": [
+       {
+        "name": "carrier",
+        "kind": "choice",
+        "values": [
+         "DHL",
+         "FedEx",
+         "UPS",
+         "BlueDart",
+         "Delhivery",
+         "Local courier"
+        ]
+       },
+       {
+        "name": "tracking_number",
+        "kind": "pattern",
+        "pattern": "??##########"
+       },
+       {
+        "name": "promised_days",
+        "kind": "int",
+        "min": 1,
+        "max": 7
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "funnel",
+    "type": "sim",
+    "position": {
+     "x": 2760,
+     "y": 190
+    },
+    "data": {
+     "kind": "sql",
+     "label": "Funnel checkpoints",
+     "config": {
+      "query": "SELECT event_id, correlation_id, customer_id, session_id, event_type AS funnel_stage, event_time FROM input"
+     }
+    }
+   },
+   {
+    "id": "revenue",
+    "type": "sim",
+    "position": {
+     "x": 2760,
+     "y": 340
+    },
+    "data": {
+     "kind": "aggregate",
+     "label": "Hourly revenue",
+     "config": {
+      "group_by": [
+       "payment_method"
+      ],
+      "window_secs": 3600,
+      "aggregations": [
+       {
+        "op": "count",
+        "as": "orders"
+       },
+       {
+        "op": "sum",
+        "field": "amount",
+        "as": "revenue"
+       },
+       {
+        "op": "avg",
+        "field": "amount",
+        "as": "avg_order_value"
+       }
+      ],
+      "event_type": "revenue_hourly"
+     }
+    }
+   },
+   {
+    "id": "customer_changes",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 190
+    },
+    "data": {
+     "kind": "changes",
+     "label": "Customer profile changes (CDC)",
+     "config": {
+      "entity": "customer",
+      "key_field": "customer_id",
+      "count": {
+       "kind": "poisson",
+       "mean": 1.5
+      },
+      "delay": {
+       "kind": "exponential",
+       "mean_secs": 1728000
+      },
+      "delete_probability": 0.03,
+      "fields_per_update": 1,
+      "fields": [
+       {
+        "name": "email",
+        "kind": "email"
+       },
+       {
+        "name": "phone",
+        "kind": "phone"
+       },
+       {
+        "name": "city",
+        "kind": "city"
+       },
+       {
+        "name": "segment",
+        "kind": "choice",
+        "values": [
+         "new",
+         "regular",
+         "loyal",
+         "vip"
+        ],
+        "weights": [
+         10,
+         45,
+         35,
+         10
+        ]
+       },
+       {
+        "name": "marketing_opt_in",
+        "kind": "bool",
+        "p": 0.5
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "pg_customers_current",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 customers_current (upsert)",
+     "config": {
+      "table": "customers_current",
+      "write_mode": "upsert",
+      "key_field": "customer_id"
+     }
+    }
+   },
+   {
+    "id": "k_customers_cdc",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 490
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 customers_cdc (Debezium)",
+     "config": {
+      "topic": "customers_cdc",
+      "key_field": "customer_id",
+      "format": "debezium"
+     }
+    }
+   },
+   {
+    "id": "k_customers",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 340
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 customers",
+     "config": {
+      "topic": "customers",
+      "key_field": "customer_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_customers",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 490
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 customers",
+     "config": {
+      "table": "customers"
+     }
+    }
+   },
+   {
+    "id": "dk_customers",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 640
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 customers",
+     "config": {
+      "table": "customers"
+     }
+    }
+   },
+   {
+    "id": "k_products",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 790
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 products",
+     "config": {
+      "topic": "products",
+      "key_field": "product_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_products",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 940
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 products",
+     "config": {
+      "table": "products"
+     }
+    }
+   },
+   {
+    "id": "dk_products",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 1090
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 products",
+     "config": {
+      "table": "products"
+     }
+    }
+   },
+   {
+    "id": "k_sessions",
+    "type": "sim",
+    "position": {
+     "x": 660,
+     "y": 640
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 sessions",
+     "config": {
+      "topic": "sessions",
+      "key_field": "customer_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "k_page_views",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 page_views",
+     "config": {
+      "topic": "page_views",
+      "key_field": "session_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "k_product_clicks",
+    "type": "sim",
+    "position": {
+     "x": 960,
+     "y": 340
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 product_clicks",
+     "config": {
+      "topic": "product_clicks",
+      "key_field": "session_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "k_cart_events",
+    "type": "sim",
+    "position": {
+     "x": 1560,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 cart_events",
+     "config": {
+      "topic": "cart_events",
+      "key_field": "customer_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "k_orders",
+    "type": "sim",
+    "position": {
+     "x": 1860,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 orders",
+     "config": {
+      "topic": "orders",
+      "key_field": "order_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_orders",
+    "type": "sim",
+    "position": {
+     "x": 1860,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 orders",
+     "config": {
+      "table": "orders"
+     }
+    }
+   },
+   {
+    "id": "dk_orders",
+    "type": "sim",
+    "position": {
+     "x": 1860,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 orders",
+     "config": {
+      "table": "orders"
+     }
+    }
+   },
+   {
+    "id": "k_payments",
+    "type": "sim",
+    "position": {
+     "x": 2460,
+     "y": 190
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 payments (Avro)",
+     "config": {
+      "topic": "payments",
+      "key_field": "order_id",
+      "format": "avro"
+     }
+    }
+   },
+   {
+    "id": "pg_payments",
+    "type": "sim",
+    "position": {
+     "x": 2460,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 payments",
+     "config": {
+      "table": "payments"
+     }
+    }
+   },
+   {
+    "id": "dk_payments",
+    "type": "sim",
+    "position": {
+     "x": 2460,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 payments",
+     "config": {
+      "table": "payments"
+     }
+    }
+   },
+   {
+    "id": "k_shipments",
+    "type": "sim",
+    "position": {
+     "x": 3060,
+     "y": 40
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 shipments",
+     "config": {
+      "topic": "shipments",
+      "key_field": "order_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_shipments",
+    "type": "sim",
+    "position": {
+     "x": 3060,
+     "y": 190
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 shipments",
+     "config": {
+      "table": "shipments"
+     }
+    }
+   },
+   {
+    "id": "dk_shipments",
+    "type": "sim",
+    "position": {
+     "x": 3060,
+     "y": 340
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 shipments",
+     "config": {
+      "table": "shipments"
+     }
+    }
+   },
+   {
+    "id": "k_funnel",
+    "type": "sim",
+    "position": {
+     "x": 3060,
+     "y": 490
+    },
+    "data": {
+     "kind": "kafka_sink",
+     "label": "Kafka \u00b7 funnel",
+     "config": {
+      "topic": "funnel",
+      "key_field": "customer_id",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "f_out_of_stock_orders",
+    "type": "sim",
+    "position": {
+     "x": 2160,
+     "y": 190
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 out_of_stock_orders",
+     "config": {
+      "name": "out_of_stock_orders",
+      "format": "json"
+     }
+    }
+   },
+   {
+    "id": "pg_out_of_stock_orders",
+    "type": "sim",
+    "position": {
+     "x": 2160,
+     "y": 340
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 out_of_stock_orders",
+     "config": {
+      "table": "out_of_stock_orders"
+     }
+    }
+   },
+   {
+    "id": "dk_out_of_stock_orders",
+    "type": "sim",
+    "position": {
+     "x": 2160,
+     "y": 490
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 out_of_stock_orders",
+     "config": {
+      "table": "out_of_stock_orders"
+     }
+    }
+   },
+   {
+    "id": "f_revenue_hourly",
+    "type": "sim",
+    "position": {
+     "x": 3060,
+     "y": 640
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 revenue_hourly",
+     "config": {
+      "name": "revenue_hourly",
+      "format": "parquet"
+     }
+    }
+   },
+   {
+    "id": "pg_revenue_hourly",
+    "type": "sim",
+    "position": {
+     "x": 3060,
+     "y": 790
+    },
+    "data": {
+     "kind": "postgres_sink",
+     "label": "PostgreSQL \u00b7 revenue_hourly",
+     "config": {
+      "table": "revenue_hourly"
+     }
+    }
+   },
+   {
+    "id": "dk_revenue_hourly",
+    "type": "sim",
+    "position": {
+     "x": 3060,
+     "y": 940
+    },
+    "data": {
+     "kind": "duckdb_sink",
+     "label": "DuckDB \u00b7 revenue_hourly",
+     "config": {
+      "table": "revenue_hourly"
+     }
+    }
+   },
+   {
+    "id": "f_customers",
+    "type": "sim",
+    "position": {
+     "x": 360,
+     "y": 1240
+    },
+    "data": {
+     "kind": "file_sink",
+     "label": "File \u00b7 customers",
+     "config": {
+      "name": "customers",
+      "format": "parquet"
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "e-customers-active-sessions",
+    "source": "customers",
+    "target": "sessions",
+    "sourceHandle": "active",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-sessions-out-page_views",
+    "source": "sessions",
+    "target": "page_views",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-sessions-out-product_views",
+    "source": "sessions",
+    "target": "product_views",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-product_views-out-action",
+    "source": "product_views",
+    "target": "action",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-action-add_to_cart-cart",
+    "source": "action",
+    "target": "cart",
+    "sourceHandle": "add_to_cart",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-action-wishlist-wishlist",
+    "source": "action",
+    "target": "wishlist",
+    "sourceHandle": "wishlist",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-action-buy_now-buy_now",
+    "source": "action",
+    "target": "buy_now",
+    "sourceHandle": "buy_now",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-cart-out-checkout",
+    "source": "cart",
+    "target": "checkout",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-buy_now-out-checkout",
+    "source": "buy_now",
+    "target": "checkout",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-checkout-out-inventory",
+    "source": "checkout",
+    "target": "inventory",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-inventory-out-payments",
+    "source": "inventory",
+    "target": "payments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-payments-out-paid",
+    "source": "payments",
+    "target": "paid",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-paid-out-shipments",
+    "source": "paid",
+    "target": "shipments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-sessions-out-funnel",
+    "source": "sessions",
+    "target": "funnel",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-product_views-out-funnel",
+    "source": "product_views",
+    "target": "funnel",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-cart-out-funnel",
+    "source": "cart",
+    "target": "funnel",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-checkout-out-funnel",
+    "source": "checkout",
+    "target": "funnel",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-paid-out-funnel",
+    "source": "paid",
+    "target": "funnel",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-paid-out-revenue",
+    "source": "paid",
+    "target": "revenue",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-customers-out-customer_changes",
+    "source": "customers",
+    "target": "customer_changes",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-customer_changes-out-pg_customers_current",
+    "source": "customer_changes",
+    "target": "pg_customers_current",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-customer_changes-out-k_customers_cdc",
+    "source": "customer_changes",
+    "target": "k_customers_cdc",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-customers-out-k_customers",
+    "source": "customers",
+    "target": "k_customers",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-customers-out-pg_customers",
+    "source": "customers",
+    "target": "pg_customers",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-customers-out-dk_customers",
+    "source": "customers",
+    "target": "dk_customers",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-products-out-k_products",
+    "source": "products",
+    "target": "k_products",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-products-out-pg_products",
+    "source": "products",
+    "target": "pg_products",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-products-out-dk_products",
+    "source": "products",
+    "target": "dk_products",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-sessions-out-k_sessions",
+    "source": "sessions",
+    "target": "k_sessions",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-page_views-out-k_page_views",
+    "source": "page_views",
+    "target": "k_page_views",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-product_views-out-k_product_clicks",
+    "source": "product_views",
+    "target": "k_product_clicks",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-cart-out-k_cart_events",
+    "source": "cart",
+    "target": "k_cart_events",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-wishlist-out-k_cart_events",
+    "source": "wishlist",
+    "target": "k_cart_events",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-buy_now-out-k_cart_events",
+    "source": "buy_now",
+    "target": "k_cart_events",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-checkout-out-k_orders",
+    "source": "checkout",
+    "target": "k_orders",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-checkout-out-pg_orders",
+    "source": "checkout",
+    "target": "pg_orders",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-checkout-out-dk_orders",
+    "source": "checkout",
+    "target": "dk_orders",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-payments-out-k_payments",
+    "source": "payments",
+    "target": "k_payments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-payments-out-pg_payments",
+    "source": "payments",
+    "target": "pg_payments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-payments-out-dk_payments",
+    "source": "payments",
+    "target": "dk_payments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-shipments-out-k_shipments",
+    "source": "shipments",
+    "target": "k_shipments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-shipments-out-pg_shipments",
+    "source": "shipments",
+    "target": "pg_shipments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-shipments-out-dk_shipments",
+    "source": "shipments",
+    "target": "dk_shipments",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-funnel-out-k_funnel",
+    "source": "funnel",
+    "target": "k_funnel",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-inventory-rejected-f_out_of_stock_orders",
+    "source": "inventory",
+    "target": "f_out_of_stock_orders",
+    "sourceHandle": "rejected",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-inventory-rejected-pg_out_of_stock_orders",
+    "source": "inventory",
+    "target": "pg_out_of_stock_orders",
+    "sourceHandle": "rejected",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-inventory-rejected-dk_out_of_stock_orders",
+    "source": "inventory",
+    "target": "dk_out_of_stock_orders",
+    "sourceHandle": "rejected",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-revenue-out-f_revenue_hourly",
+    "source": "revenue",
+    "target": "f_revenue_hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-revenue-out-pg_revenue_hourly",
+    "source": "revenue",
+    "target": "pg_revenue_hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-revenue-out-dk_revenue_hourly",
+    "source": "revenue",
+    "target": "dk_revenue_hourly",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   },
+   {
+    "id": "e-customers-out-f_customers",
+    "source": "customers",
+    "target": "f_customers",
+    "sourceHandle": "out",
+    "targetHandle": "in"
+   }
+  ]
+ }
+}
