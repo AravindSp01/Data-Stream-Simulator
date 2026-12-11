@@ -8,7 +8,15 @@ DataSim lets you draw how data is born and flows (customers, sessions, clicks, o
 - **UI:** React + TypeScript + React Flow. Nodes glow and edges animate while data flows through them, and you can click any edge to see the records on it.
 
 ---
+<img width="1917" height="1077" alt="Screenshot 2026-12-11 110815" src="https://github.com/user-attachments/assets/fbbdb36a-f888-4931-ba09-375a746d943d" />
 
+<img width="1917" height="1077" alt="Screenshot 2026-12-11 110859" src="https://github.com/user-attachments/assets/328c9524-ce64-4e05-8397-bc98c8f03704" />
+
+<img width="1917" height="1077" alt="Screenshot 2026-12-11 114544" src="https://github.com/user-attachments/assets/ccd160ad-d04c-4c71-a6a4-4a864f1a3d3f" />
+
+<img width="1917" height="1012" alt="Screenshot 2026-12-11 114621" src="https://github.com/user-attachments/assets/9dfa5fcd-ed33-4504-b876-d2853a5effbe" />
+
+---
 ## 1. Run it
 
 ### With Docker (recommended)
